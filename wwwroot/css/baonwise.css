@@ -2632,3 +2632,1498 @@ a {
         grid-template-columns: 1fr;
     }
 }
+
+:root {
+    --bw-espresso: #755644;
+    --bw-espresso-deep: #5d4334;
+    --bw-slate: #567b96;
+    --bw-slate-hover: #46667e;
+    --bw-dusty: #b0c6d8;
+    --bw-dusty-soft: rgba(176, 198, 216, 0.28);
+    --bw-beige: #f1e6d8;
+    --bw-beige-border: #e2d3c0;
+    --bw-cream: #fcfaf6;
+    --bw-bg-subtle: #f7f4ee;
+    --bw-shadow-sm: 0 4px 14px rgba(40, 52, 62, 0.07);
+    --bw-shadow-md: 0 10px 26px rgba(40, 52, 62, 0.11);
+}
+
+[data-theme="dark"] {
+    --bw-bg-app: #1d242b;
+    --bw-bg-card: #262f38;
+    --bw-bg-topbar: rgba(31, 39, 47, 0.94);
+    --bw-bg-subtle: #2f3a45;
+    --bw-bg-input: #2c3742;
+    --bw-beige: #382f28;
+    --bw-beige-border: #4e4137;
+    --bw-text-main: #f7f4ee;
+    --bw-text-muted: #c2b6a9;
+    --bw-border: #3c4854;
+    --bw-border-subtle: #333e49;
+    --bw-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.32);
+    --bw-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* Highlight boxes with clean shadows */
+.bw-card,
+.bw-guidance-stat,
+.bw-netflow-row {
+    box-shadow: var(--bw-shadow-sm);
+}
+
+.bw-card:hover {
+    box-shadow: var(--bw-shadow-md);
+}
+
+/* Slight spacing between numbers without overdoing it */
+.bw-kpi-value,
+.bw-budget-big,
+.bw-budget-cap,
+.bw-stat-val,
+.bw-netflow-amount,
+.bw-tx-amount {
+    letter-spacing: 0.015em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Bold emphasis for Monthly Income on Home */
+#kpiMonthlyIncome,
+#netCashFlowInflow,
+.bw-monthly-income-bold {
+    font-weight: 900;
+}
+
+/* Centering helpers for "Make every peso count" and "araw" toggle */
+.bw-make-every-peso-count,
+.bw-center-label,
+.bw-day-toggle-btn,
+.bw-araw-option,
+[data-day-unit="araw"],
+[data-label="araw"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    margin-inline: auto;
+}
+
+/* Mobile & Tablet layout polish: less cramped, less overly tall vertical stacking */
+@media (max-width: 1024px) {
+    .bw-content {
+        padding: 1.15rem 1.25rem 2rem;
+    }
+
+    .bw-page-stack,
+    .bw-dashboard,
+    .bw-insights-stack {
+        gap: 1rem;
+    }
+
+    .bw-card {
+        padding: 1.1rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .bw-welcome-title {
+        font-size: 1.4rem;
+    }
+
+    .bw-kpi-value {
+        font-size: 1.38rem;
+    }
+
+    .bw-grid-kpi {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    .bw-guidance-stats--3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.6rem;
+    }
+
+    .bw-chart-box {
+        height: 210px;
+    }
+
+    .bw-chart-box--line {
+        height: 185px;
+    }
+}
+
+@media (max-width: 480px) {
+    .bw-grid-kpi,
+    .bw-guidance-stats--3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ============================================================
+   TOP 4 KPI CARDS BOLD + AUTH LEFT PANEL CENTERING
+   ============================================================ */
+.bw-dashboard .bw-grid-kpi .bw-kpi-label,
+.bw-dashboard .bw-grid-kpi .bw-kpi-value {
+    font-weight: 900;
+}
+
+.bw-dashboard .bw-grid-kpi .bw-kpi-value {
+    letter-spacing: 0.02em;
+}
+
+/* Center "Make every peso count." on the Login / Auth left panel */
+.bw-auth-brand-panel h1,
+.bw-auth-brand-panel .bw-auth-headline,
+.bw-auth-left h1,
+.bw-auth-left .bw-hero-title,
+.bw-auth-showcase h1,
+.bw-auth-showcase .bw-display-title {
+    text-align: center;
+    margin-inline: auto;
+}
+
+/* Optional: center bottom caption ("Spend wisely. Make every peso count.") if desired */
+.bw-auth-brand-panel .bw-auth-footer-note,
+.bw-auth-left .bw-auth-caption,
+.bw-auth-showcase .bw-auth-caption {
+    text-align: center;
+    margin-inline: auto;
+}
+
+/* ============================================================
+   AUTH LEFT PANEL: KEEP ALL COPY LEFT-ALIGNED FOR CLEAN HIERARCHY
+   ============================================================ */
+.bw-auth-brand-panel h1,
+.bw-auth-brand-panel .bw-auth-headline,
+.bw-auth-left h1,
+.bw-auth-left .bw-hero-title,
+.bw-auth-showcase h1,
+.bw-auth-showcase .bw-display-title {
+    text-align: left;
+    margin-inline: 0;
+}
+
+/* ============================================================
+   BRAND LOGO, SLANT MOTTO & GREEN BUDGETING VAULT CARD
+   ============================================================ */
+.bw-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.bw-brand-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #fcfaf6;
+    padding: 3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    flex-shrink: 0;
+}
+
+.bw-motto-display {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-size: clamp(2rem, 3.2vw, 2.75rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fcfaf6;
+    text-align: left;
+    margin: 0.35rem 0 0.75rem;
+}
+
+.bw-motto-display .bw-motto-slant {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #f3e6d3;
+}
+
+/* Green-inspired budgeting & savings card (no Tap-to-Pay elements) */
+.bw-savings-preview-card {
+    margin-top: 1.15rem;
+    padding: 1rem 1.1rem;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #254437 0%, #1b3329 100%);
+    border: 1px solid rgba(173, 214, 193, 0.26);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    color: #f4f9f6;
+    max-width: 390px;
+}
+
+.bw-savings-preview-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.bw-savings-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #b7dec9;
+}
+
+.bw-savings-amount {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+}
+
+.bw-savings-preview-sub {
+    font-size: 0.78rem;
+    color: #cfe5d9;
+    margin-top: 0.2rem;
+}
+
+.bw-savings-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.45rem;
+    height: 54px;
+    margin: 0.85rem 0 0.75rem;
+}
+
+.bw-savings-bars span {
+    flex: 1;
+    border-radius: 7px 7px 3px 3px;
+    background: rgba(214, 234, 223, 0.24);
+}
+
+.bw-savings-bars .is-h1 { height: 38%; }
+.bw-savings-bars .is-h2 { height: 66%; }
+.bw-savings-bars .is-h3 { height: 52%; }
+.bw-savings-bars .is-h4 { height: 88%; }
+.bw-savings-bars .is-h5 { height: 60%; }
+
+.bw-savings-bars span.is-active {
+    background: #8fd1ae;
+}
+
+.bw-savings-track {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+}
+
+.bw-savings-fill {
+    width: 68%;
+    height: 100%;
+    border-radius: 999px;
+    background: #6cc296;
+}
+
+/* ============================================================
+   CLEAN SPLIT AUTH LAYOUT, LOGO, SLANT MOTTO & BROWN/CREAM CARD
+   ============================================================ */
+.bw-auth-body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bw-cream, #fcfaf6);
+}
+
+.bw-auth-shell {
+    display: grid;
+    grid-template-columns: minmax(360px, 44%) 1fr;
+    min-height: 100vh;
+}
+
+.bw-auth-brand-panel {
+    background: #6d5141;
+    color: #fcfaf6;
+    padding: 2.25rem 2.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.bw-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.bw-brand-logo {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #fcfaf6;
+    padding: 3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    flex-shrink: 0;
+}
+
+.bw-brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fcfaf6;
+    line-height: 1.2;
+}
+
+.bw-brand-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: #e6d7c5;
+}
+
+.bw-auth-hero-copy {
+    max-width: 420px;
+}
+
+.bw-auth-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #e6d7c5;
+    margin-bottom: 0.45rem;
+}
+
+.bw-motto-display {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-size: clamp(2.1rem, 3.2vw, 2.85rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fcfaf6;
+    text-align: left;
+    margin: 0 0 0.85rem;
+}
+
+.bw-motto-display .bw-motto-slant {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #f3e6d3;
+}
+
+.bw-auth-desc {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: #efe4d6;
+}
+
+.bw-auth-bottom-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #dfcfc0;
+}
+
+/* Warm brown/cream/slate budgeting card inside left panel */
+.bw-savings-preview-card {
+    margin-top: 1.35rem;
+    padding: 1rem 1.15rem;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #5e4537 0%, #4d382c 100%);
+    border: 1px solid rgba(252, 250, 246, 0.22);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+    color: #fcfaf6;
+}
+
+.bw-savings-preview-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.bw-savings-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #ead8c3;
+}
+
+.bw-savings-amount {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #fcfaf6;
+    background: rgba(252, 250, 246, 0.14);
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+}
+
+.bw-savings-preview-sub {
+    font-size: 0.78rem;
+    color: #e6d7c5;
+    margin-top: 0.2rem;
+}
+
+.bw-savings-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.45rem;
+    height: 54px;
+    margin: 0.85rem 0 0.75rem;
+}
+
+.bw-savings-bars span {
+    flex: 1;
+    border-radius: 7px 7px 3px 3px;
+    background: rgba(252, 250, 246, 0.24);
+}
+
+.bw-savings-bars .is-h1 { height: 38%; }
+.bw-savings-bars .is-h2 { height: 66%; }
+.bw-savings-bars .is-h3 { height: 52%; }
+.bw-savings-bars .is-h4 { height: 88%; }
+.bw-savings-bars .is-h5 { height: 60%; }
+
+.bw-savings-bars span.is-active {
+    background: #b0c6d8;
+}
+
+.bw-savings-track {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(252, 250, 246, 0.16);
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+}
+
+.bw-savings-fill {
+    width: 68%;
+    height: 100%;
+    border-radius: 999px;
+    background: #b0c6d8;
+}
+
+.bw-savings-pills {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.bw-s-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.22rem 0.55rem;
+    border-radius: 8px;
+    background: rgba(252, 250, 246, 0.12);
+    color: #fcfaf6;
+}
+
+.bw-s-pill.is-highlight {
+    background: #fcfaf6;
+    color: #4d382c;
+    font-weight: 700;
+}
+
+/* Right Auth Panel */
+.bw-auth-main {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 2.25rem;
+}
+
+.bw-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bw-back-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bw-text-muted, #827568);
+    text-decoration: none;
+}
+
+.bw-auth-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+}
+
+@media (max-width: 900px) {
+    .bw-auth-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .bw-auth-brand-panel {
+        padding: 1.75rem 1.5rem;
+    }
+}
+
+/* ============================================================
+   FRAMELESS PIG LOGO & MINIMAL ARROW + COIN BAR CHART
+   ============================================================ */
+.bw-brand-logo.is-frameless {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+.bw-mini-chart-card {
+    margin-top: 1.25rem;
+    padding: 1rem 1.1rem;
+    border-radius: 16px;
+    background: rgba(94, 69, 55, 0.72);
+    border: 1px solid rgba(252, 250, 246, 0.2);
+    max-width: 390px;
+}
+
+.bw-mini-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+}
+
+.bw-mini-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 800;
+    background: rgba(252, 250, 246, 0.14);
+    color: #fcfaf6;
+}
+
+.bw-mini-arrow.is-up {
+    color: #d8eadf;
+}
+
+.bw-mini-arrow.is-down {
+    color: #f3d4cc;
+}
+
+.bw-mini-coin {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    background: #f3d18a;
+    color: #4d382c;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.bw-mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 64px;
+}
+
+.bw-mini-bars span {
+    flex: 1;
+    border-radius: 8px 8px 4px 4px;
+    background: rgba(252, 250, 246, 0.24);
+}
+
+.bw-mini-bars .is-b1 { height: 36%; }
+.bw-mini-bars .is-b2 { height: 64%; }
+.bw-mini-bars .is-b3 { height: 48%; }
+.bw-mini-bars .is-b4 { height: 92%; }
+.bw-mini-bars .is-b5 { height: 58%; }
+
+.bw-mini-bars span.is-peak {
+    background: #b0c6d8;
+}
+
+/* ============================================================
+   CENTERED AUTH HERO BLOCK + FRAMELESS LOGO + MINIMAL CHART
+   ============================================================ */
+.bw-auth-body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bw-cream, #fcfaf6);
+}
+
+.bw-auth-shell {
+    display: grid;
+    grid-template-columns: minmax(360px, 44%) 1fr;
+    min-height: 100vh;
+}
+
+.bw-auth-brand-panel {
+    background: #6d5141;
+    color: #fcfaf6;
+    padding: 2.25rem 2.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.bw-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.bw-brand-logo.is-frameless {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+
+.bw-brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fcfaf6;
+    line-height: 1.2;
+}
+
+.bw-brand-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: #e6d7c5;
+}
+
+/* Centered hero block inside left auth panel */
+.bw-auth-hero-copy {
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+    text-align: center;
+}
+
+.bw-auth-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #e6d7c5;
+    margin-bottom: 0.45rem;
+    text-align: center;
+}
+
+.bw-motto-display {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-size: clamp(2.1rem, 3.2vw, 2.85rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fcfaf6;
+    text-align: center;
+    margin: 0 0 0.85rem;
+}
+
+.bw-motto-display .bw-motto-slant {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #f3e6d3;
+}
+
+.bw-auth-desc {
+    margin: 0 auto;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: #efe4d6;
+    text-align: center;
+}
+
+.bw-auth-bottom-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #dfcfc0;
+}
+
+.bw-mini-chart-card {
+    margin: 1.25rem auto 0;
+    padding: 1rem 1.1rem;
+    border-radius: 16px;
+    background: rgba(94, 69, 55, 0.72);
+    border: 1px solid rgba(252, 250, 246, 0.2);
+    max-width: 390px;
+}
+
+.bw-mini-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+}
+
+.bw-mini-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 800;
+    background: rgba(252, 250, 246, 0.14);
+    color: #fcfaf6;
+}
+
+.bw-mini-arrow.is-up {
+    color: #d8eadf;
+}
+
+.bw-mini-arrow.is-down {
+    color: #f3d4cc;
+}
+
+.bw-mini-coin {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    background: #f3d18a;
+    color: #4d382c;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.bw-mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 64px;
+}
+
+.bw-mini-bars span {
+    flex: 1;
+    border-radius: 8px 8px 4px 4px;
+    background: rgba(252, 250, 246, 0.24);
+}
+
+.bw-mini-bars .is-b1 { height: 36%; }
+.bw-mini-bars .is-b2 { height: 64%; }
+.bw-mini-bars .is-b3 { height: 48%; }
+.bw-mini-bars .is-b4 { height: 92%; }
+.bw-mini-bars .is-b5 { height: 58%; }
+
+.bw-mini-bars span.is-peak {
+    background: #b0c6d8;
+}
+
+.bw-auth-main {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 2.25rem;
+}
+
+.bw-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bw-back-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bw-text-muted, #827568);
+    text-decoration: none;
+}
+
+.bw-auth-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+}
+
+@media (max-width: 900px) {
+    .bw-auth-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .bw-auth-brand-panel {
+        padding: 1.75rem 1.5rem;
+    }
+}
+
+/* ============================================================
+   COHESIVE TONED-DOWN BROWN + CREAM AUTH PALETTE & FORGOT PASS
+   ============================================================ */
+.bw-auth-body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #f8f3ec 0%, #fcfaf6 55%, #f4ede3 100%);
+}
+
+.bw-auth-shell {
+    display: grid;
+    grid-template-columns: minmax(360px, 44%) 1fr;
+    min-height: 100vh;
+}
+
+/* Soft, toned-down warm latte/taupe brown that blends naturally with cream */
+.bw-auth-brand-panel {
+    background: linear-gradient(160deg, #8b7364 0%, #9b8374 52%, #a89182 100%);
+    color: #fcfaf6;
+    padding: 2.25rem 2.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    border-right: 1px solid rgba(139, 115, 100, 0.22);
+    box-shadow: inset -18px 0 36px rgba(252, 250, 246, 0.08);
+}
+
+.bw-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.bw-brand-logo.is-frameless {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+
+.bw-brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fcfaf6;
+    line-height: 1.2;
+}
+
+.bw-brand-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: #f3eae0;
+}
+
+.bw-auth-hero-copy {
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+    text-align: center;
+}
+
+.bw-auth-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #f3eae0;
+    margin-bottom: 0.45rem;
+    text-align: center;
+}
+
+.bw-motto-display {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-size: clamp(2.1rem, 3.2vw, 2.85rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fcfaf6;
+    text-align: center;
+    margin: 0 0 0.85rem;
+}
+
+.bw-motto-display .bw-motto-slant {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #f9efe2;
+}
+
+.bw-auth-desc {
+    margin: 0 auto;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: #f7efe6;
+    text-align: center;
+}
+
+.bw-auth-bottom-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #f1e6da;
+}
+
+/* Soft translucent card inside toned-down brown panel */
+.bw-mini-chart-card {
+    margin: 1.25rem auto 0;
+    padding: 1rem 1.1rem;
+    border-radius: 16px;
+    background: rgba(252, 250, 246, 0.14);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(252, 250, 246, 0.28);
+    max-width: 390px;
+}
+
+.bw-mini-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+}
+
+.bw-mini-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 800;
+    background: rgba(252, 250, 246, 0.2);
+    color: #fcfaf6;
+}
+
+.bw-mini-coin {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    background: #f5d896;
+    color: #5c4638;
+    box-shadow: 0 4px 10px rgba(74, 55, 43, 0.18);
+}
+
+.bw-mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 64px;
+}
+
+.bw-mini-bars span {
+    flex: 1;
+    border-radius: 8px 8px 4px 4px;
+    background: rgba(252, 250, 246, 0.32);
+}
+
+.bw-mini-bars .is-b1 { height: 36%; }
+.bw-mini-bars .is-b2 { height: 64%; }
+.bw-mini-bars .is-b3 { height: 48%; }
+.bw-mini-bars .is-b4 { height: 92%; }
+.bw-mini-bars .is-b5 { height: 58%; }
+
+.bw-mini-bars span.is-peak {
+    background: #b9cde0;
+}
+
+/* Right Auth Panel blended seamlessly with left */
+.bw-auth-main {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 2.25rem;
+    background: transparent;
+}
+
+.bw-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bw-back-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #7c685a;
+    text-decoration: none;
+}
+
+.bw-auth-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+}
+
+.bw-auth-card {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(139, 115, 100, 0.18);
+    box-shadow: 0 18px 40px rgba(109, 86, 72, 0.09);
+}
+
+/* Password label + Forgot Password link row */
+.bw-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.bw-label-row label {
+    margin-bottom: 0;
+}
+
+.bw-forgot-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #456882;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.bw-forgot-link:hover {
+    text-decoration: underline;
+    color: #345269;
+}
+
+.bw-forgot-box {
+    margin-bottom: 0.9rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: 12px;
+    background: #f6efe6;
+    border: 1px solid rgba(139, 115, 100, 0.24);
+}
+
+.bw-forgot-box-title {
+    margin: 0 0 0.2rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #5c4638;
+}
+
+.bw-forgot-box-copy {
+    margin: 0 0 0.6rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #7a6658;
+}
+
+.bw-forgot-box-actions {
+    display: flex;
+    gap: 0.45rem;
+}
+
+@media (max-width: 900px) {
+    .bw-auth-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .bw-auth-brand-panel {
+        padding: 1.75rem 1.5rem;
+        border-right: none;
+        border-bottom: 1px solid rgba(139, 115, 100, 0.2);
+    }
+}
+
+/* ============================================================
+   RESTORED WARM BROWN + CLEAN LOGIN EYE, FORGOT & CENTERED ORDER
+   ============================================================ */
+.bw-auth-body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bw-cream, #fcfaf6);
+}
+
+.bw-auth-shell {
+    display: grid;
+    grid-template-columns: minmax(360px, 44%) 1fr;
+    min-height: 100vh;
+}
+
+/* Warm brown matching reference swatch */
+.bw-auth-brand-panel {
+    background: #6d5141;
+    color: #fcfaf6;
+    padding: 2.25rem 2.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.bw-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.bw-brand-logo.is-frameless {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+
+.bw-brand-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fcfaf6;
+    line-height: 1.2;
+}
+
+.bw-brand-sub {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: #e6d7c5;
+}
+
+.bw-auth-hero-copy {
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+    text-align: center;
+}
+
+.bw-auth-eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #e6d7c5;
+    margin-bottom: 0.45rem;
+    text-align: center;
+}
+
+.bw-motto-display {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-size: clamp(2.1rem, 3.2vw, 2.85rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fcfaf6;
+    text-align: center;
+    margin: 0 0 0.85rem;
+}
+
+.bw-motto-display .bw-motto-slant {
+    font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #f3e6d3;
+}
+
+.bw-auth-desc {
+    margin: 0 auto;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: #efe4d6;
+    text-align: center;
+}
+
+.bw-auth-bottom-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #dfcfc0;
+}
+
+.bw-mini-chart-card {
+    margin: 1.25rem auto 0;
+    padding: 1rem 1.1rem;
+    border-radius: 16px;
+    background: rgba(94, 69, 55, 0.78);
+    border: 1px solid rgba(252, 250, 246, 0.22);
+    max-width: 390px;
+}
+
+.bw-mini-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+}
+
+.bw-mini-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 800;
+    background: rgba(252, 250, 246, 0.16);
+    color: #fcfaf6;
+}
+
+.bw-mini-coin {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    background: #f3d18a;
+    color: #4d382c;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.bw-mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 64px;
+}
+
+.bw-mini-bars span {
+    flex: 1;
+    border-radius: 8px 8px 4px 4px;
+    background: rgba(252, 250, 246, 0.26);
+}
+
+.bw-mini-bars .is-b1 { height: 36%; }
+.bw-mini-bars .is-b2 { height: 64%; }
+.bw-mini-bars .is-b3 { height: 48%; }
+.bw-mini-bars .is-b4 { height: 92%; }
+.bw-mini-bars .is-b5 { height: 58%; }
+
+.bw-mini-bars span.is-peak {
+    background: #b0c6d8;
+}
+
+/* Right Auth Panel */
+.bw-auth-main {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 2.25rem;
+}
+
+.bw-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bw-back-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bw-text-muted, #827568);
+    text-decoration: none;
+}
+
+.bw-auth-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+}
+
+/* Eye button inside right side of password input container */
+.bw-password-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.bw-password-container .bw-password-input {
+    width: 100%;
+    padding-right: 2.6rem;
+}
+
+.bw-password-eye-btn {
+    position: absolute;
+    right: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: #7c685a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 0;
+}
+
+.bw-password-eye-btn:hover {
+    background: rgba(109, 81, 65, 0.08);
+    color: #4d382c;
+}
+
+.bw-eye-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Forgot password below input on the right */
+.bw-below-password-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.4rem;
+    min-height: 1.25rem;
+}
+
+.bw-forgot-link {
+    margin-left: auto;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #456882;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.bw-forgot-link:hover {
+    text-decoration: underline;
+    color: #324e63;
+}
+
+.bw-forgot-box {
+    margin: 0.25rem 0 1rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: 12px;
+    background: #f6efe6;
+    border: 1px solid rgba(109, 81, 65, 0.22);
+}
+
+.bw-forgot-box-title {
+    margin: 0 0 0.2rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #563f32;
+}
+
+.bw-forgot-box-copy {
+    margin: 0 0 0.65rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #7c685a;
+}
+
+.bw-forgot-box-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Log In first (centered), then Remember (centered), then spaced footer links */
+.bw-login-submit-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.65rem;
+}
+
+.bw-login-submit-btn {
+    width: 100%;
+    max-width: 320px;
+}
+
+.bw-remember-centered {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    margin-bottom: 0;
+    text-align: center;
+}
+
+.bw-login-footer-spaced {
+    margin-top: 1.65rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid rgba(109, 81, 65, 0.14);
+    text-align: center;
+}
+
+.bw-create-account-line {
+    margin: 0 0 0.7rem;
+}
+
+.bw-or-workspace-line {
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    .bw-auth-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .bw-auth-brand-panel {
+        padding: 1.75rem 1.5rem;
+    }
+}
+
+.bw-eye-icon[hidden] {
+    display: none !important;
+}
+
+.bw-forgot-panel,
+.bw-forgot-box {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(69, 104, 130, 0.06);
+}
+
+.bw-forgot-controls,
+.bw-forgot-box-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.bw-forgot-success {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #2e7d5b;
+}

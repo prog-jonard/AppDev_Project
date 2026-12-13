@@ -3,7 +3,6 @@
 
     const STORAGE_KEY = "baonwise_state_v2";
 
-    // Supported currencies (PHP default; no fabricated exchange rate conversion)
     const CURRENCIES = {
         PHP: { symbol: "₱" },
         USD: { symbol: "$" },
@@ -43,7 +42,6 @@
         charts: {},
         weekOffset: 0,
         notifFilter: "all",
-        pendingCsvRows: [],
         confirmCallback: null
     };
 
@@ -51,22 +49,23 @@
     function escapeHtml(text) {
         if (text == null) return "";
         return String(text)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
+            .replace(/&/g, "&")
+            .replace(/</g, "<")
+            .replace(/>/g, ">")
+            .replace(/"/g, """)
+            .replace(/'/g, "'");
     }
 
     function toIsoDate(dateObj) {
-        const d = new Date(dateObj);
+        const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+        if (Number.isNaN(d.getTime())) return "2026-01-01";
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
 
     function parseLocalDate(str) {
         if (!str) return new Date();
         const [y, m, d] = String(str).slice(0, 10).split("-").map(Number);
-        return new Date(y, (m || 1) - 1, d || 1);
+        return new Date(y || 2026, (m || 1) - 1, d || 1);
     }
 
     function formatDisplayDate(isoStr) {
@@ -106,8 +105,14 @@
     }
 
     function showToast(message, tone = "info") {
-        const container = document.getElementById("bwToastContainer");
-        if (!container) return;
+        let container = document.getElementById("bwToastContainer");
+        if (!container) {
+            container = document.createElement("div");
+            container.id = "bwToastContainer";
+            container.className = "bw-toast-container";
+            container.setAttribute("aria-live", "polite");
+            document.body.appendChild(container);
+        }
         const toast = document.createElement("div");
         toast.className = `bw-toast is-${tone}`;
         toast.textContent = message;
@@ -122,6 +127,7 @@
     function openModal(id) {
         const el = document.getElementById(id);
         if (!el) return;
+        el.hidden = false;
         el.classList.add("is-open");
         el.setAttribute("aria-hidden", "false");
     }
@@ -146,10 +152,13 @@
         if (titleEl) titleEl.textContent = title;
         if (msgEl) msgEl.textContent = message;
         app.confirmCallback = onConfirm;
-        openModal("bwConfirmModalBackdrop");
+        if (document.getElementById("bwConfirmModalBackdrop")) {
+            openModal("bwConfirmModalBackdrop");
+        } else if (window.confirm(`${title}\n\n${message}`)) {
+            if (typeof onConfirm === "function") onConfirm();
+        }
     }
 
-    // Accurate, unrounded threshold evaluation
     function getBudgetStatus(spent, limit) {
         if (!limit || limit <= 0) return { pct: 0, exactPct: 0, label: "No Active Budget", tone: "slate" };
         const exactPct = (spent / limit) * 100;
@@ -158,6 +167,52 @@
         if (exactPct === 100) return { pct: 100, exactPct, label: "Limit Reached", tone: "danger" };
         if (exactPct >= 80) return { pct, exactPct, label: "Approaching Limit", tone: "warning" };
         return { pct, exactPct, label: "Healthy", tone: "success" };
+    }
+
+    /* ================= PASSWORD EYE TOGGLE ================= */
+    function applyEyeToggleState(btn, showText) {
+        const targetId = btn.getAttribute("data-target");
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+
+        input.disabled = false;
+        input.readOnly = false;
+        input.type = showText ? "text" : "password";
+        input.setAttribute("type", showText ? "text" : "password");
+
+        btn.setAttribute("data-visible", String(showText));
+        btn.setAttribute("aria-pressed", String(showText));
+        btn.setAttribute("aria-label", showText ? "Hide password" : "Show password");
+        btn.setAttribute("title", showText ? "Hide password" : "Show password");
+
+        const slashIcon = btn.querySelector(".bw-eye-off");
+        const openIcon = btn.querySelector(".bw-eye-open");
+        if (slashIcon) {
+            slashIcon.hidden = showText;
+            slashIcon.style.display = showText ? "none" : "inline-flex";
+        }
+        if (openIcon) {
+            openIcon.hidden = !showText;
+            openIcon.style.display = showText ? "inline-flex" : "none";
+        }
+    }
+
+    function initPasswordToggles() {
+        document.querySelectorAll(".js-toggle-password").forEach((btn) => {
+            const targetId = btn.getAttribute("data-target");
+            const input = targetId ? document.getElementById(targetId) : null;
+            applyEyeToggleState(btn, input ? input.type === "text" : false);
+        });
+
+        document.addEventListener("click", (e) => {
+            const btn = e.target.closest(".js-toggle-password");
+            if (!btn) return;
+            const targetId = btn.getAttribute("data-target");
+            const input = targetId ? document.getElementById(targetId) : null;
+            if (!input) return;
+            const nextShow = input.type === "password";
+            applyEyeToggleState(btn, nextShow);
+        });
     }
 
     /* ================= STATE MANAGEMENT ================= */
@@ -328,7 +383,11 @@
             saveState();
         }
         localStorage.setItem("baonwise_theme_pref", pref);
-        document.documentElement.setAttribute("data-theme", resolveEffectiveTheme(pref));
+        const effective = resolveEffectiveTheme(pref);
+        document.documentElement.setAttribute("data-theme", effective);
+        if (document.body) {
+            document.body.setAttribute("data-theme", effective);
+        }
         document.documentElement.setAttribute("data-reduced-motion", String(Boolean(app.state?.preferences?.reducedMotion)));
         renderPageCharts();
     }
@@ -389,17 +448,17 @@
         const endIso = toIsoDate(end);
         const todayIso = toIsoDate(todayZero);
 
-        const weekExpenses = app.state.transactions.filter(
+        const weekExpenses = (app.state?.transactions || []).filter(
             (t) => t.type === "expense" && t.date >= startIso && t.date <= endIso
         );
         const weeklySpent = weekExpenses.reduce((sum, t) => sum + t.amount, 0);
         const spentToday = weekExpenses.filter((t) => t.date === todayIso).reduce((sum, t) => sum + t.amount, 0);
-        const weeklyAllowance = Number(app.state.weeklyAllowance || 0);
+        const weeklyAllowance = Number(app.state?.weeklyAllowance || 0);
         const plannedSavings = computePlannedSavings(weeklyAllowance);
         const spendableBudget = Math.max(0, weeklyAllowance - plannedSavings);
         const weeklyRemaining = spendableBudget - weeklySpent;
 
-        const schoolDays = app.state.schoolDays || [];
+        const schoolDays = app.state?.schoolDays || [];
         const days = Array.from({ length: 7 }, (_, idx) => {
             const d = new Date(start);
             d.setDate(start.getDate() + idx);
@@ -414,7 +473,7 @@
 
         const remainingApplicableDays = days.filter((d) => d.isSchoolDay && !d.isPast).length;
         const isApplicableToday = schoolDays.includes(todayZero.getDay());
-        const isStudent = isStudentAccount(app.state.student.accountType);
+        const isStudent = isStudentAccount(app.state?.student?.accountType);
         const dayNoun = isStudent ? "school day(s)" : "budget day(s)";
 
         const spentBeforeToday = offsetWeeks === 0 ? (weeklySpent - spentToday) : weeklySpent;
@@ -460,7 +519,7 @@
                 badge = "Overspending";
                 headline = `Daily target exceeded (${formatMoney(dailyAllowance, false, false)} limit)`;
                 tip = `You spent ${formatMoney(spentToday, false, false)} today. Focus on essentials across your remaining ${remainingApplicableDays} ${dayNoun}.`;
-            } else if (app.state.student.incomeFrequency === "irregular") {
+            } else if (app.state?.student?.incomeFrequency === "irregular") {
                 badge = "Irregular Income";
                 headline = `${formatMoney(dailyAllowance, false, false)} recommended today`;
                 tip = `With irregular income, keeping a buffer is key. You have ${formatMoney(remainingToday, false, false)} left in today's suggested limit.`;
@@ -483,7 +542,7 @@
     function computeMonthlyMetrics() {
         const now = new Date();
         const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-        const monthlyTxs = app.state.transactions.filter((t) => t.date.startsWith(ym));
+        const monthlyTxs = (app.state?.transactions || []).filter((t) => t.date.startsWith(ym));
         const incomeTxs = monthlyTxs.filter((t) => t.type === "income");
         const expenseTxs = monthlyTxs.filter((t) => t.type === "expense");
         const monthlyIncome = incomeTxs.reduce((s, t) => s + t.amount, 0);
@@ -493,7 +552,7 @@
             monthlyIncome, monthlyExpenses,
             incomeCount: incomeTxs.length,
             expenseCount: expenseTxs.length,
-            budgetStatus: getBudgetStatus(monthlyExpenses, app.state.monthlyLimit)
+            budgetStatus: getBudgetStatus(monthlyExpenses, app.state?.monthlyLimit)
         };
     }
 
@@ -501,9 +560,9 @@
     function generateDailyAdvice() {
         const weekly = computeWeeklyMetrics(0);
         const monthly = computeMonthlyMetrics();
-        const s = app.state.student;
+        const s = app.state?.student || {};
         const name = s.preferredName || "J";
-        const txs = app.state.transactions;
+        const txs = app.state?.transactions || [];
 
         if (txs.length === 0) {
             return { tag: "Getting Started", text: `Hi, ${name}! Record your first income or expense and set a budget to receive tailored financial guidance.` };
@@ -518,11 +577,11 @@
             return { tag: "Irregular Income", text: "Your recorded income is currently irregular. Consider keeping a portion available in your emergency fund for future essential expenses." };
         }
 
-        // Largest category insight
         const cats = {};
-        weekly.expenseCount > 0 && app.state.transactions
-            .filter((t) => t.type === "expense" && t.date >= toIsoDate(weekly.start) && t.date <= toIsoDate(weekly.end))
-            .forEach((t) => { cats[t.category] = (cats[t.category] || 0) + t.amount; });
+        if (weekly.expenseCount > 0) {
+            txs.filter((t) => t.type === "expense" && t.date >= toIsoDate(weekly.start) && t.date <= toIsoDate(weekly.end))
+                .forEach((t) => { cats[t.category] = (cats[t.category] || 0) + t.amount; });
+        }
         const topCat = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
         if (topCat && weekly.weeklySpent > 0 && (topCat[1] / weekly.weeklySpent) >= 0.45) {
             return { tag: "Category Insight", text: `Your ${topCat[0].toLowerCase()} expenses are your largest spending category this week.` };
@@ -540,16 +599,11 @@
             };
         }
 
-        if (s.accountType === "Employed") {
-            return { tag: "Payday Planning", text: "Review your remaining budget and upcoming recurring bills before your next payday arrives." };
-        }
-        if (s.accountType === "Freelancer / Self-employed" || s.accountType === "Business Owner") {
-            return { tag: "Cash Flow Buffer", text: "Reserve a fixed percentage of every client or business payout to keep essential expenses covered during quieter weeks." };
-        }
         return { tag: "Smart Habit", text: "Review your top spending categories weekly and move unused budget into a savings goal." };
     }
 
     function evaluateNotifications() {
+        if (!app.state) return;
         const prefs = app.state.notifPrefs || {};
         if (prefs.inApp === false) {
             app.state.notifications = [];
@@ -666,14 +720,18 @@
         const listEl = document.getElementById("notificationList");
         const badgeEl = document.getElementById("notifUnreadBadge");
         const countEl = document.getElementById("notifCountText");
-        if (!listEl || !badgeEl || !countEl) return;
+        if (!listEl) return;
 
-        const allVisible = (app.state.notifications || []).filter((n) => !n.dismissed);
+        const allVisible = (app.state?.notifications || []).filter((n) => !n.dismissed);
         const unreadCount = allVisible.filter((n) => !n.read).length;
 
-        badgeEl.textContent = String(unreadCount);
-        badgeEl.hidden = unreadCount === 0;
-        countEl.textContent = `${unreadCount} unread`;
+        if (badgeEl) {
+            badgeEl.textContent = String(unreadCount);
+            badgeEl.hidden = unreadCount === 0;
+        }
+        if (countEl) {
+            countEl.textContent = `${unreadCount} unread`;
+        }
 
         const filtered = allVisible.filter((n) => {
             if (app.notifFilter === "unread") return !n.read;
@@ -694,8 +752,8 @@
                     <div class="bw-notif-time">${escapeHtml(n.time || "")} • ${escapeHtml(n.category)}</div>
                 </div>
                 <div class="bw-notif-item-actions">
-                    ${!n.read ? `<button type="button" class="bw-notif-mini-btn js-notif-read" data-key="${escapeHtml(n.key)}" title="Mark as read" aria-label="Mark as read">&#10003;</button>` : ""}
-                    <button type="button" class="bw-notif-mini-btn js-notif-dismiss" data-key="${escapeHtml(n.key)}" title="Dismiss" aria-label="Dismiss">&times;</button>
+                    ${!n.read ? `<button type="button" class="bw-notif-mini-btn js-notif-read" data-key="${escapeHtml(n.key)}" title="Mark as read" aria-label="Mark as read">✓</button>` : ""}
+                    <button type="button" class="bw-notif-mini-btn js-notif-dismiss" data-key="${escapeHtml(n.key)}" title="Dismiss" aria-label="Dismiss">×</button>
                 </div>
             </div>
         `).join("");
@@ -762,7 +820,6 @@
         setTxt("budgetLimitPercentText", `${b.pct}% of budget used`);
         const rem = app.state.monthlyLimit - monthly.monthlyExpenses;
         setTxt("budgetLimitRemainingText", rem >= 0 ? `Remaining: ${formatMoney(rem)}` : `Over by: ${formatMoney(Math.abs(rem))}`);
-
         const fill = document.getElementById("budgetLimitProgressFill");
         if (fill) { fill.style.width = `${Math.min(100, b.pct)}%`; fill.className = `bw-progress-fill is-${b.tone}`; }
         const badge = document.getElementById("budgetLimitStatusBadge");
@@ -772,7 +829,6 @@
         setTxt("dailyAdviceTag", advice.tag);
         setTxt("dailyAdviceText", advice.text);
 
-        // Optional Smart Savings Plan card on Home
         const spCard = document.getElementById("homeSavingsPlanCard");
         if (spCard) {
             spCard.hidden = !app.state.savingsPlan.showOnDashboard;
@@ -825,6 +881,7 @@
                 }).join("");
             }
         }
+
         renderHomeCharts();
     }
 
@@ -832,7 +889,7 @@
         if (typeof Chart === "undefined") return;
         const colors = getChartColors();
         const meta = getCurrencyMeta();
-        const txs = app.state.transactions;
+        const txs = app.state?.transactions || [];
 
         const barCanvas = document.getElementById("incomeExpenseBarChart");
         const barEmpty = document.getElementById("incomeExpenseEmpty");
@@ -883,7 +940,7 @@
             const monthly = computeMonthlyMetrics();
             const catTotals = {};
             monthly.expenseTxs.forEach((t) => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
-            const entries = Object.entries(catTotals).sort((a, b2) => b2[1] - a[1]);
+            const entries = Object.entries(catTotals).sort((a, b2) => b2[1] - a2[1]);
             if (entries.length === 0) { donutEmpty.hidden = false; legendEl.innerHTML = ""; }
             else {
                 donutEmpty.hidden = true;
@@ -898,7 +955,7 @@
                 });
                 legendEl.innerHTML = entries.map(([cat, amt], i) => {
                     const pct = total > 0 ? Math.round((amt / total) * 100) : 0;
-                    return `<div class="bw-legend-row"><span class="bw-legend-label"><span class="bw-legend-dot" style="background-color:${CHART_PALETTE[i % CHART_PALETTE.length]};"></span><span>${escapeHtml(cat)}</span></span><span class="bw-legend-val"><strong>${formatMoney(amt)}</strong> <span class="bw-muted-xs">(${pct}%)</span></span></div>`;
+                    return `<div class="bw-legend-row"><span class="bw-legend-label"><span class="bw-legend-dot" style="background-color:${CHART_PALETTE[i % CHART_PALETTE.length]};"></span><span>${escapeHtml(cat)}</span></span><span class="bw-legend-val"><strong>${formatMoney(amt)}</strong><span class="bw-muted-xs">(${pct}%)</span></span></div>`;
                 }).join("");
             }
         }
@@ -949,7 +1006,6 @@
         setTxt("wbRemainingSchoolDaysText", `${m.remainingSchoolDays} ${dayWord} remaining`);
         setTxt("wbDailyAllowanceVal", formatMoney(m.dailyAllowance));
         setTxt("wbDailyStatusNote", m.statusNote);
-
         setTxt("wbGuidanceTitle", m.headline);
         setTxt("wbGuidanceCopy", m.tip);
         setTxt("wbGuidanceBadge", m.badge);
@@ -1001,7 +1057,7 @@
             const weekExpenses = app.state.transactions.filter((t) => t.type === "expense" && t.date >= startIso && t.date <= endIso);
             const cats = {};
             weekExpenses.forEach((t) => { cats[t.category] = (cats[t.category] || 0) + t.amount; });
-            const entries = Object.entries(cats).sort((a, b2) => b2[1] - a[1]);
+            const entries = Object.entries(cats).sort((a, b2) => b2[1] - a2[1]);
             bdEl.innerHTML = entries.length === 0
                 ? `<div class="bw-empty-state">No expenses recorded for this week yet.</div>`
                 : entries.map(([cat, amt]) => `<div class="bw-breakdown-row"><strong>${escapeHtml(cat)}</strong><span class="is-negative"><strong>${formatMoney(amt)}</strong></span></div>`).join("");
@@ -1019,7 +1075,6 @@
             renderWeeklyBudgetPage();
             showToast("Weekly budget updated.", "success");
         });
-
         document.querySelectorAll("#wbSchoolDaysChips input").forEach((cb) => {
             cb.addEventListener("change", () => {
                 app.state.schoolDays = Array.from(document.querySelectorAll("#wbSchoolDaysChips input:checked")).map((i) => Number(i.value));
@@ -1027,7 +1082,6 @@
                 renderWeeklyBudgetPage();
             });
         });
-
         document.getElementById("wbCalendarGrid")?.addEventListener("click", (e) => {
             const btn = e.target.closest(".js-toggle-school-day");
             if (!btn) return;
@@ -1038,7 +1092,6 @@
             saveState();
             renderWeeklyBudgetPage();
         });
-
         document.getElementById("wbPrevWeekBtn")?.addEventListener("click", () => { app.weekOffset -= 1; renderWeeklyBudgetPage(); });
         document.getElementById("wbNextWeekBtn")?.addEventListener("click", () => { app.weekOffset += 1; renderWeeklyBudgetPage(); });
         document.getElementById("wbThisWeekBtn")?.addEventListener("click", () => { app.weekOffset = 0; renderWeeklyBudgetPage(); });
@@ -1094,6 +1147,7 @@
         }
         wrap.hidden = false;
         empty.hidden = true;
+
         tbody.innerHTML = list.map((tx) => {
             const isInc = tx.type === "income";
             return `
@@ -1105,7 +1159,7 @@
                     <td class="bw-text-right bw-tx-amount ${isInc ? "is-positive" : "is-negative"}">${formatMoney(isInc ? tx.amount : -tx.amount, true)}</td>
                     <td class="bw-text-right">
                         <div class="bw-row-menu-wrap">
-                            <button type="button" class="bw-icon-btn js-row-menu-btn" aria-label="Transaction actions" aria-expanded="false">&#8942;</button>
+                            <button type="button" class="bw-icon-btn js-row-menu-btn" aria-label="Transaction actions" aria-expanded="false">⋮</button>
                             <div class="bw-row-menu" hidden>
                                 <button type="button" class="bw-dropdown-item js-tx-edit" data-id="${escapeHtml(tx.id)}">Edit</button>
                                 <button type="button" class="bw-dropdown-item is-danger js-tx-delete" data-id="${escapeHtml(tx.id)}">Delete</button>
@@ -1123,12 +1177,10 @@
             document.getElementById(id)?.addEventListener("change", renderTransactionsPage);
         });
         document.getElementById("txResetFiltersBtn")?.addEventListener("click", () => {
-            document.getElementById("txSearchInput").value = "";
-            document.getElementById("txTypeFilter").value = "all";
-            document.getElementById("txCategoryFilter").value = "all";
-            document.getElementById("txDateFromFilter").value = "";
-            document.getElementById("txDateToFilter").value = "";
-            document.getElementById("txSortSelect").value = "date-desc";
+            ["txSearchInput", "txDateFromFilter", "txDateToFilter"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+            const typeEl = document.getElementById("txTypeFilter"); if (typeEl) typeEl.value = "all";
+            const catEl = document.getElementById("txCategoryFilter"); if (catEl) catEl.value = "all";
+            const sortEl = document.getElementById("txSortSelect"); if (sortEl) sortEl.value = "date-desc";
             renderTransactionsPage();
         });
         document.getElementById("txLedgerTbody")?.addEventListener("click", (e) => {
@@ -1136,6 +1188,7 @@
             if (menuBtn) {
                 e.stopPropagation();
                 const menu = menuBtn.nextElementSibling;
+                if (!menu) return;
                 const isHidden = menu.hidden;
                 document.querySelectorAll(".bw-row-menu").forEach((m) => { m.hidden = true; });
                 menu.hidden = !isHidden;
@@ -1184,7 +1237,6 @@
         const limitInput = document.getElementById("bgMonthlyLimitInput");
         if (limitInput) limitInput.value = app.state.monthlyLimit;
 
-        // Smart Savings Plan card
         const sspStatus = document.getElementById("sspStatusBadge");
         const sspPauseBtn = document.getElementById("sspPauseToggleBtn");
         if (sspStatus && sspPauseBtn) {
@@ -1215,7 +1267,6 @@
             }
         }
 
-        // Category Budgets
         const catGrid = document.getElementById("bgCategoryBudgetsGrid");
         const catEmpty = document.getElementById("bgCategoryBudgetsEmpty");
         const budgets = app.state.categoryBudgets || [];
@@ -1233,8 +1284,8 @@
                                 <div><h3 class="bw-card-title">${escapeHtml(cb.category)}</h3><span class="bw-muted-xs">Monthly Cap: ${formatMoney(cb.limit)}</span></div>
                                 <div class="bw-card-actions">
                                     <span class="bw-status-badge is-${st.tone}">${st.label}</span>
-                                    <button type="button" class="bw-icon-btn js-edit-budget" data-id="${escapeHtml(cb.id)}" title="Edit">&#9998;</button>
-                                    <button type="button" class="bw-icon-btn js-delete-budget" data-id="${escapeHtml(cb.id)}" title="Delete">&times;</button>
+                                    <button type="button" class="bw-icon-btn js-edit-budget" data-id="${escapeHtml(cb.id)}" title="Edit">✎</button>
+                                    <button type="button" class="bw-icon-btn js-delete-budget" data-id="${escapeHtml(cb.id)}" title="Delete">×</button>
                                 </div>
                             </div>
                             <div class="bw-progress-track"><div class="bw-progress-fill is-${st.tone}" style="width: ${Math.min(100, st.pct)}%;"></div></div>
@@ -1245,12 +1296,10 @@
             }
         }
 
-        // Savings Goals (with milestones, estimated completion, history, archive)
         const showArchived = Boolean(document.getElementById("bgShowArchivedGoalsToggle")?.checked);
         const goalsGrid = document.getElementById("bgSavingsGoalsGrid");
         const goalsEmpty = document.getElementById("bgSavingsGoalsEmpty");
         const goals = (app.state.savingsGoals || []).filter((g) => showArchived || !g.archived);
-
         if (goalsGrid && goalsEmpty) {
             if (goals.length === 0) { goalsGrid.innerHTML = ""; goalsEmpty.hidden = false; }
             else {
@@ -1263,7 +1312,6 @@
                     const estText = done ? "Goal reached" : (estPeriods > 0 ? `~${estPeriods} period(s) at ${formatMoney(g.plannedContribution, false, false)}` : "Set planned contribution");
                     const milestones = [25, 50, 75, 100].map((m) => `<span class="bw-milestone-chip ${pct >= m ? "is-reached" : ""}">${m}%</span>`).join("");
                     const hist = (g.history || []).slice(0, 3).map((h) => `<div class="bw-history-item"><span>${escapeHtml(h.date)} (${h.type === "withdraw" ? "Withdrawal" : "Saved"})</span><strong>${h.type === "withdraw" ? "-" : "+"}${formatMoney(h.amount)}</strong></div>`).join("");
-
                     return `
                         <article class="bw-card">
                             <div class="bw-card-head">
@@ -1273,9 +1321,9 @@
                                 </div>
                                 <div class="bw-card-actions">
                                     <span class="bw-status-badge ${done ? "is-success" : "is-slate"}">${pct}%</span>
-                                    <button type="button" class="bw-icon-btn js-edit-goal" data-id="${escapeHtml(g.id)}" title="Edit goal">&#9998;</button>
-                                    <button type="button" class="bw-icon-btn js-archive-goal" data-id="${escapeHtml(g.id)}" title="${g.archived ? "Restore" : "Archive"}">${g.archived ? "&#8634;" : "&#128451;"}</button>
-                                    <button type="button" class="bw-icon-btn js-delete-goal" data-id="${escapeHtml(g.id)}" title="Delete goal">&times;</button>
+                                    <button type="button" class="bw-icon-btn js-edit-goal" data-id="${escapeHtml(g.id)}" title="Edit goal">✎</button>
+                                    <button type="button" class="bw-icon-btn js-archive-goal" data-id="${escapeHtml(g.id)}" title="${g.archived ? "Restore" : "Archive"}">${g.archived ? "↺" : "🗃"}</button>
+                                    <button type="button" class="bw-icon-btn js-delete-goal" data-id="${escapeHtml(g.id)}" title="Delete goal">×</button>
                                 </div>
                             </div>
                             <div class="bw-progress-track"><div class="bw-progress-fill ${done ? "is-success" : ""}" style="width: ${Math.min(100, pct)}%;"></div></div>
@@ -1307,15 +1355,14 @@
             renderBudgetsGoalsPage();
             showToast("Monthly spending limit updated.", "success");
         });
-
         document.getElementById("sspModeSelect")?.addEventListener("change", (e) => {
-            document.getElementById("sspValueLabel").textContent = e.target.value === "percentage" ? "Savings Percentage (%)" : "Fixed Savings Amount";
+            const lbl = document.getElementById("sspValueLabel");
+            if (lbl) lbl.textContent = e.target.value === "percentage" ? "Savings Percentage (%)" : "Fixed Savings Amount";
         });
-
         document.getElementById("sspConfigForm")?.addEventListener("submit", (e) => {
             e.preventDefault();
-            const mode = document.getElementById("sspModeSelect").value;
-            const val = parseFloat(document.getElementById("sspValueInput").value || "0");
+            const mode = document.getElementById("sspModeSelect")?.value || "percentage";
+            const val = parseFloat(document.getElementById("sspValueInput")?.value || "0");
             if (Number.isNaN(val) || val < 0 || (mode === "percentage" && val > 100)) {
                 showToast("Enter a valid savings allocation (0–100% or positive amount).", "danger");
                 return;
@@ -1326,7 +1373,6 @@
             renderBudgetsGoalsPage();
             showToast("Smart Savings Plan updated.", "success");
         });
-
         document.getElementById("sspPauseToggleBtn")?.addEventListener("click", () => {
             if (!app.state.savingsPlan.enabled) { app.state.savingsPlan.enabled = true; app.state.savingsPlan.paused = false; }
             else { app.state.savingsPlan.paused = !app.state.savingsPlan.paused; }
@@ -1334,7 +1380,6 @@
             renderBudgetsGoalsPage();
             showToast(app.state.savingsPlan.paused ? "Savings allocation paused." : "Savings allocation active.", "info");
         });
-
         document.getElementById("bgShowArchivedGoalsToggle")?.addEventListener("change", renderBudgetsGoalsPage);
 
         const populateBudgetCats = () => {
@@ -1345,20 +1390,23 @@
 
         document.getElementById("openAddBudgetModalBtn")?.addEventListener("click", () => {
             populateBudgetCats();
-            document.getElementById("bgBudgetEditId").value = "";
-            document.getElementById("bgBudgetAmountInput").value = "";
-            document.getElementById("bgBudgetModalTitle").textContent = "Add Category Budget";
+            const editIdEl = document.getElementById("bgBudgetEditId");
+            const amtEl = document.getElementById("bgBudgetAmountInput");
+            const titleEl = document.getElementById("bgBudgetModalTitle");
+            if (editIdEl) editIdEl.value = "";
+            if (amtEl) amtEl.value = "";
+            if (titleEl) titleEl.textContent = "Add Category Budget";
             openModal("bgBudgetModalBackdrop");
         });
 
         document.getElementById("bgBudgetForm")?.addEventListener("submit", (e) => {
             e.preventDefault();
-            const editId = document.getElementById("bgBudgetEditId").value;
-            const category = document.getElementById("bgBudgetCategorySelect").value;
-            const limit = parseFloat(document.getElementById("bgBudgetAmountInput").value || "0");
+            const editId = document.getElementById("bgBudgetEditId")?.value || "";
+            const category = document.getElementById("bgBudgetCategorySelect")?.value || "Others";
+            const limit = parseFloat(document.getElementById("bgBudgetAmountInput")?.value || "0");
             const errEl = document.getElementById("bgBudgetAmountError");
-            if (Number.isNaN(limit) || limit <= 0) { errEl.textContent = "Enter an amount above 0."; return; }
-            errEl.textContent = "";
+            if (Number.isNaN(limit) || limit <= 0) { if (errEl) errEl.textContent = "Enter an amount above 0."; return; }
+            if (errEl) errEl.textContent = "";
             if (editId) {
                 const item = app.state.categoryBudgets.find((b) => b.id === editId);
                 if (item) { item.category = category; item.limit = limit; }
@@ -1398,28 +1446,33 @@
         });
 
         document.getElementById("openAddGoalModalBtn")?.addEventListener("click", () => {
-            document.getElementById("bgGoalEditId").value = "";
-            document.getElementById("bgGoalForm").reset();
-            document.getElementById("bgGoalCurrentInput").value = "0";
-            document.getElementById("bgGoalPlannedInput").value = "250";
-            document.getElementById("bgGoalModalTitle").textContent = "Add Savings Goal";
+            const editIdEl = document.getElementById("bgGoalEditId");
+            const formEl = document.getElementById("bgGoalForm");
+            const curEl = document.getElementById("bgGoalCurrentInput");
+            const planEl = document.getElementById("bgGoalPlannedInput");
+            const titleEl = document.getElementById("bgGoalModalTitle");
+            if (editIdEl) editIdEl.value = "";
+            if (formEl) formEl.reset();
+            if (curEl) curEl.value = "0";
+            if (planEl) planEl.value = "250";
+            if (titleEl) titleEl.textContent = "Add Savings Goal";
             openModal("bgGoalModalBackdrop");
         });
 
         document.getElementById("bgGoalForm")?.addEventListener("submit", (e) => {
             e.preventDefault();
-            const editId = document.getElementById("bgGoalEditId").value;
-            const name = document.getElementById("bgGoalNameInput").value.trim();
-            const targetAmount = parseFloat(document.getElementById("bgGoalTargetInput").value || "0");
-            const currentAmount = parseFloat(document.getElementById("bgGoalCurrentInput").value || "0");
-            const plannedContribution = parseFloat(document.getElementById("bgGoalPlannedInput").value || "0");
-            const targetDate = document.getElementById("bgGoalDateInput").value;
-            const isEmergency = Boolean(document.getElementById("bgGoalIsEmergency").checked);
-
-            document.getElementById("bgGoalNameError").textContent = name ? "" : "Goal name is required.";
-            document.getElementById("bgGoalTargetError").textContent = targetAmount > 0 ? "" : "Enter a target above 0.";
+            const editId = document.getElementById("bgGoalEditId")?.value || "";
+            const name = document.getElementById("bgGoalNameInput")?.value.trim() || "";
+            const targetAmount = parseFloat(document.getElementById("bgGoalTargetInput")?.value || "0");
+            const currentAmount = parseFloat(document.getElementById("bgGoalCurrentInput")?.value || "0");
+            const plannedContribution = parseFloat(document.getElementById("bgGoalPlannedInput")?.value || "0");
+            const targetDate = document.getElementById("bgGoalDateInput")?.value || "";
+            const isEmergency = Boolean(document.getElementById("bgGoalIsEmergency")?.checked);
+            const nameErr = document.getElementById("bgGoalNameError");
+            const tgtErr = document.getElementById("bgGoalTargetError");
+            if (nameErr) nameErr.textContent = name ? "" : "Goal name is required.";
+            if (tgtErr) tgtErr.textContent = targetAmount > 0 ? "" : "Enter a target above 0.";
             if (!name || Number.isNaN(targetAmount) || targetAmount <= 0) return;
-
             if (editId) {
                 const g = app.state.savingsGoals.find((x) => x.id === editId);
                 if (g) { g.name = name; g.targetAmount = targetAmount; g.currentAmount = Math.max(0, currentAmount); g.plannedContribution = Math.max(0, plannedContribution); g.targetDate = targetDate; g.isEmergency = isEmergency; }
@@ -1491,16 +1544,15 @@
 
         document.getElementById("bgContribForm")?.addEventListener("submit", (e) => {
             e.preventDefault();
-            const id = document.getElementById("bgContribGoalId").value;
-            const mode = document.getElementById("bgContribMode").value;
-            const amt = parseFloat(document.getElementById("bgContribAmountInput").value || "0");
-            const note = document.getElementById("bgContribNoteInput").value.trim();
+            const id = document.getElementById("bgContribGoalId")?.value || "";
+            const mode = document.getElementById("bgContribMode")?.value || "deposit";
+            const amt = parseFloat(document.getElementById("bgContribAmountInput")?.value || "0");
+            const note = document.getElementById("bgContribNoteInput")?.value.trim() || "";
             const errEl = document.getElementById("bgContribAmountError");
             const g = app.state.savingsGoals.find((x) => x.id === id);
-            if (!g || Number.isNaN(amt) || amt <= 0) { errEl.textContent = "Enter a valid positive amount."; return; }
-            if (mode === "withdraw" && amt > g.currentAmount) { errEl.textContent = "Withdrawal cannot exceed current saved balance."; return; }
-            errEl.textContent = "";
-
+            if (!g || Number.isNaN(amt) || amt <= 0) { if (errEl) errEl.textContent = "Enter a valid positive amount."; return; }
+            if (mode === "withdraw" && amt > g.currentAmount) { if (errEl) errEl.textContent = "Withdrawal cannot exceed current saved balance."; return; }
+            if (errEl) errEl.textContent = "";
             closeModal("bgContribModalBackdrop");
             openConfirmModal(
                 mode === "withdraw" ? "Confirm Savings Withdrawal" : "Confirm Savings Contribution",
@@ -1509,828 +1561,4 @@
                     if (mode === "withdraw") g.currentAmount -= amt;
                     else g.currentAmount += amt;
                     g.history = g.history || [];
-                    g.history.unshift({ date: toIsoDate(new Date()), type: mode, amount: amt, note });
-                    saveState();
-                    evaluateNotifications();
-                    renderBudgetsGoalsPage();
-                    showToast(mode === "withdraw" ? "Savings withdrawal recorded." : "Savings contribution recorded!", "success");
-                }
-            );
-        });
-    }
-
-    /* ================= ANALYTICS PAGE ================= */
-    function getAnalyticsFilteredTransactions() {
-        const range = document.getElementById("analyticsRangeSelect")?.value || "this-month";
-        const today = new Date();
-        const todayIso = toIsoDate(today);
-        let fromIso = "";
-        let toIso = todayIso;
-        let daySpan = 30;
-
-        if (range === "this-month") { fromIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`; daySpan = Math.max(1, today.getDate()); }
-        else if (range === "last-30") { const d = new Date(today); d.setDate(today.getDate() - 29); fromIso = toIsoDate(d); daySpan = 30; }
-        else if (range === "last-7") { const d = new Date(today); d.setDate(today.getDate() - 6); fromIso = toIsoDate(d); daySpan = 7; }
-        else if (range === "custom") {
-            fromIso = document.getElementById("analyticsFromDate")?.value || "";
-            toIso = document.getElementById("analyticsToDate")?.value || todayIso;
-            if (fromIso && toIso && toIso >= fromIso) daySpan = Math.max(1, Math.round((parseLocalDate(toIso) - parseLocalDate(fromIso)) / 86400000) + 1);
-        } else { daySpan = 0; }
-
-        const txs = app.state.transactions.filter((t) => {
-            if (fromIso && t.date < fromIso) return false;
-            if (range !== "all-time" && toIso && t.date > toIso) return false;
-            return true;
-        });
-        if (daySpan === 0 && txs.length > 0) {
-            const dates = txs.map((t) => t.date).sort();
-            daySpan = Math.max(1, Math.round((parseLocalDate(dates[dates.length - 1]) - parseLocalDate(dates[0])) / 86400000) + 1);
-        }
-        return { txs, daySpan: Math.max(1, daySpan) };
-    }
-
-    function renderAnalyticsPage() {
-        const { txs, daySpan } = getAnalyticsFilteredTransactions();
-        const inc = txs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
-        const expList = txs.filter((t) => t.type === "expense");
-        const exp = expList.reduce((s, t) => s + t.amount, 0);
-        const net = inc - exp;
-        const savingsRate = inc > 0 ? ((net / inc) * 100).toFixed(1) : "0";
-        const catTotals = {};
-        expList.forEach((t) => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
-        const sortedCats = Object.entries(catTotals).sort((a, b2) => b2[1] - a[1]);
-        const topCat = sortedCats[0];
-
-        const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-        const netEl = document.getElementById("anNetCashFlow");
-        if (netEl) { netEl.textContent = formatMoney(net, true); netEl.className = `bw-kpi-value ${net >= 0 ? "is-positive" : "is-negative"}`; }
-        setTxt("anInOutSummary", `In: ${formatMoney(inc)} • Out: ${formatMoney(exp)}`);
-        setTxt("anSavingsRate", `${savingsRate}%`);
-        setTxt("anTopCategory", topCat ? topCat[0] : "—");
-        setTxt("anTopCategoryAmount", topCat ? `${formatMoney(topCat[1])} total` : "No expenses in range");
-        setTxt("anDailyAverage", formatMoney(exp / daySpan));
-
-        if (typeof Chart === "undefined") return;
-        const colors = getChartColors();
-        const meta = getCurrencyMeta();
-
-        destroyChart("anBar");
-        const barEmpty = document.getElementById("anIncomeExpenseEmpty");
-        const barCanvas = document.getElementById("anIncomeExpenseChart");
-        if (barCanvas && barEmpty) {
-            if (txs.length === 0) barEmpty.hidden = false;
-            else {
-                barEmpty.hidden = true;
-                const byMonth = {};
-                txs.forEach((t) => { const ym = t.date.slice(0, 7); if (!byMonth[ym]) byMonth[ym] = { inc: 0, exp: 0 }; if (t.type === "income") byMonth[ym].inc += t.amount; else byMonth[ym].exp += t.amount; });
-                const keys = Object.keys(byMonth).sort();
-                app.charts.anBar = new Chart(barCanvas, {
-                    type: "bar",
-                    data: { labels: keys, datasets: [{ label: "Income", data: keys.map((k) => byMonth[k].inc), backgroundColor: colors.slate, borderRadius: 6 }, { label: "Expenses", data: keys.map((k) => byMonth[k].exp), backgroundColor: colors.dusty, borderRadius: 6 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: colors.text } } }, scales: { x: { grid: { display: false }, ticks: { color: colors.muted } }, y: { grid: { color: colors.grid }, ticks: { color: colors.muted, callback: (v) => `${meta.symbol}${v}` } } } }
-                });
-            }
-        }
-
-        destroyChart("anDonut");
-        const catEmpty = document.getElementById("anCategoryEmpty");
-        const catCanvas = document.getElementById("anCategoryChart");
-        const catLegend = document.getElementById("anCategoryLegend");
-        if (catCanvas && catEmpty && catLegend) {
-            if (sortedCats.length === 0) { catEmpty.hidden = false; catLegend.innerHTML = ""; }
-            else {
-                catEmpty.hidden = true;
-                app.charts.anDonut = new Chart(catCanvas, {
-                    type: "doughnut",
-                    data: { labels: sortedCats.map((e) => e[0]), datasets: [{ data: sortedCats.map((e) => e[1]), backgroundColor: sortedCats.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length]), borderColor: colors.cardBg, borderWidth: 2 }] },
-                    options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { display: false } } }
-                });
-                catLegend.innerHTML = sortedCats.map(([c, amt], i) => `<div class="bw-legend-row"><span class="bw-legend-label"><span class="bw-legend-dot" style="background-color:${CHART_PALETTE[i % CHART_PALETTE.length]};"></span><span>${escapeHtml(c)}</span></span><strong>${formatMoney(amt)}</strong></div>`).join("");
-            }
-        }
-
-        destroyChart("anWeekly");
-        const wkEmpty = document.getElementById("anWeeklyTrendEmpty");
-        const wkCanvas = document.getElementById("anWeeklyTrendChart");
-        if (wkCanvas && wkEmpty) {
-            if (expList.length === 0) wkEmpty.hidden = false;
-            else {
-                wkEmpty.hidden = true;
-                const byWeek = {};
-                expList.forEach((t) => { const d = parseLocalDate(t.date); const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() === 0 ? 6 : d.getDay() - 1)); const k = toIsoDate(mon); byWeek[k] = (byWeek[k] || 0) + t.amount; });
-                const keys = Object.keys(byWeek).sort();
-                app.charts.anWeekly = new Chart(wkCanvas, {
-                    type: "line",
-                    data: { labels: keys.map((k) => `Wk ${k.slice(5)}`), datasets: [{ label: "Weekly Expenses", data: keys.map((k) => byWeek[k]), borderColor: colors.slate, backgroundColor: "rgba(155, 180, 200, 0.25)", fill: true, tension: 0.3 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: colors.muted } }, y: { grid: { color: colors.grid }, ticks: { color: colors.muted, callback: (v) => `${meta.symbol}${v}` } } } }
-                });
-            }
-        }
-
-        destroyChart("anMonthly");
-        const moEmpty = document.getElementById("anMonthlyTrendEmpty");
-        const moCanvas = document.getElementById("anMonthlyTrendChart");
-        if (moCanvas && moEmpty) {
-            if (expList.length === 0) moEmpty.hidden = false;
-            else {
-                moEmpty.hidden = true;
-                const byMo = {};
-                expList.forEach((t) => { const k = t.date.slice(0, 7); byMo[k] = (byMo[k] || 0) + t.amount; });
-                const keys = Object.keys(byMo).sort();
-                app.charts.anMonthly = new Chart(moCanvas, {
-                    type: "bar",
-                    data: { labels: keys, datasets: [{ label: "Monthly Expenses", data: keys.map((k) => byMo[k]), backgroundColor: colors.espresso, borderRadius: 6 }] },
-                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: colors.muted } }, y: { grid: { color: colors.grid }, ticks: { color: colors.muted, callback: (v) => `${meta.symbol}${v}` } } } }
-                });
-            }
-        }
-    }
-
-    function initAnalyticsEvents() {
-        const rangeSel = document.getElementById("analyticsRangeSelect");
-        const customBox = document.getElementById("analyticsCustomDates");
-        rangeSel?.addEventListener("change", () => { if (customBox) customBox.hidden = rangeSel.value !== "custom"; renderAnalyticsPage(); });
-        document.getElementById("analyticsFromDate")?.addEventListener("change", renderAnalyticsPage);
-        document.getElementById("analyticsToDate")?.addEventListener("change", renderAnalyticsPage);
-    }
-
-    /* ================= SETTINGS PAGE (SECTIONS A–J) ================= */
-    function updateSettingsConditionalFields(accountType) {
-        const isStu = isStudentAccount(accountType);
-        const stuBox = document.getElementById("setSchoolFields");
-        const workBox = document.getElementById("setWorkFields");
-        const daysLabel = document.getElementById("setApplicableDaysLabel");
-        if (stuBox) stuBox.hidden = !isStu;
-        if (workBox) workBox.hidden = (accountType === "Student");
-        if (daysLabel) daysLabel.textContent = isStu ? "School days" : "Working / active budget days";
-    }
-
-    function updatePushPermissionStatus() {
-        const pill = document.getElementById("pushPermissionStatusPill");
-        if (!pill) return;
-        if (!("Notification" in window)) { pill.textContent = "Not Supported"; return; }
-        pill.textContent = Notification.permission === "granted" ? "Allowed" : (Notification.permission === "denied" ? "Blocked" : "Default");
-    }
-
-    function renderSettingsPage() {
-        const s = app.state.student;
-        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
-        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
-
-        setVal("setFullName", s.fullName);
-        setVal("setPreferredName", s.preferredName);
-        setVal("setEmail", s.email);
-        setVal("setMobileNumber", s.mobileNumber);
-        setVal("setAccountType", s.accountType || "Student");
-        setVal("setSchool", s.school);
-        setVal("setCourse", s.course);
-        setVal("setYearLevel", s.yearLevel || "");
-        setVal("setOccupation", s.occupation);
-        setVal("setIncomeSource", s.incomeSource);
-        updateSettingsConditionalFields(s.accountType || "Student");
-
-        const metaEl = document.getElementById("setProfileMetaDisplay");
-        if (metaEl) {
-            metaEl.textContent = isStudentAccount(s.accountType)
-                ? [s.accountType, s.school, s.course, s.yearLevel].filter(Boolean).join(" • ")
-                : [s.accountType, s.occupation, s.incomeSource].filter(Boolean).join(" • ");
-        }
-
-        // B. Budget Preferences
-        setVal("setBudgetPeriod", app.state.budgetConfig.period);
-        setVal("setIncomeFrequency", s.incomeFrequency || "weekly");
-        setVal("setWeeklyAllowance", app.state.weeklyAllowance);
-        setVal("setMonthlyLimit", app.state.monthlyLimit);
-        setVal("setWeekStartDay", app.state.budgetConfig.weekStartDay);
-        setVal("setCustomPeriodDays", app.state.budgetConfig.customDays);
-        const customGrp = document.getElementById("setCustomPeriodDaysGroup");
-        if (customGrp) customGrp.hidden = app.state.budgetConfig.period !== "custom";
-        document.querySelectorAll("#setSchoolDaysChips input").forEach((cb) => {
-            cb.checked = (app.state.schoolDays || []).includes(Number(cb.value));
-        });
-        setChk("setAutoRenewBudget", app.state.budgetConfig.autoRenew);
-        setChk("setCarryUnusedBudget", app.state.budgetConfig.carryUnused);
-
-        // C. Savings Preferences
-        const sp = app.state.savingsPlan;
-        setChk("setSspEnabled", sp.enabled);
-        setChk("setSspPaused", sp.paused);
-        setChk("setShowSavingsOnHome", sp.showOnDashboard);
-        setChk("setUnusedToSavings", sp.suggestUnusedTransfer);
-        setVal("setSspMode", sp.mode);
-        setVal("setSspValue", sp.value);
-        setVal("setEmergencyTarget", sp.emergencyTarget);
-        setVal("setSavingsContribFreq", sp.contributionFrequency);
-
-        // E. Notifications
-        const np = app.state.notifPrefs;
-        setChk("notifChannelInApp", np.inApp);
-        setChk("notifPrefDaily", np.daily);
-        setChk("notifPrefBudget", np.budget);
-        setChk("notifPrefBills", np.bills);
-        setChk("notifPrefWeekly", np.weekly);
-        setChk("notifPrefGoals", np.goals);
-        setChk("notifPrefSummaries", np.summaries);
-        setChk("notifHideAmounts", np.hideAmounts);
-        setVal("notifPreferredTime", np.preferredTime);
-        setVal("notifQuietHours", np.quietHours);
-        setChk("smsOptInConsent", np.smsOptIn);
-        updatePushPermissionStatus();
-
-        // F & G. Appearance & Privacy
-        document.querySelectorAll('input[name="setThemeMode"]').forEach((r) => { r.checked = r.value === (app.state.themePreference || "light"); });
-        setVal("setCurrencySelect", app.state.currencyCode);
-        setVal("setDateFormat", app.state.preferences.dateFormat);
-        setVal("setTimezone", app.state.preferences.timezone);
-        setChk("setReducedMotion", app.state.preferences.reducedMotion);
-        setChk("setHideBalances", app.state.preferences.hideBalances);
-
-        renderSettingsCategories();
-    }
-
-    function renderSettingsCategories() {
-        const renderList = (type, elId) => {
-            const ul = document.getElementById(elId);
-            if (!ul) return;
-            ul.innerHTML = app.state.categories[type].map((cat) => `
-                <li class="bw-category-item ${cat.archived ? "is-archived" : ""}">
-                    <span class="bw-legend-label">
-                        <span class="bw-cat-dot" style="background-color:${escapeHtml(cat.color)};"></span>
-                        <span>${escapeHtml(cat.name)} ${cat.archived ? '<small class="bw-muted-xs">(Archived)</small>' : ""}</span>
-                    </span>
-                    <span class="bw-card-actions">
-                        <button type="button" class="bw-notif-mini-btn js-cat-edit" data-type="${type}" data-name="${escapeHtml(cat.name)}" title="Rename">&#9998;</button>
-                        <button type="button" class="bw-notif-mini-btn js-cat-archive" data-type="${type}" data-name="${escapeHtml(cat.name)}" title="${cat.archived ? "Restore" : "Archive"}">${cat.archived ? "&#8634;" : "&times;"}</button>
-                    </span>
-                </li>
-            `).join("");
-        };
-        renderList("expense", "setExpenseCategoryList");
-        renderList("income", "setIncomeCategoryList");
-    }
-
-    function initSettingsEvents() {
-        const toggleProfileEdit = (editing) => {
-            ["setFullName", "setPreferredName", "setEmail", "setMobileNumber", "setAccountType", "setSchool", "setCourse", "setYearLevel", "setOccupation", "setIncomeSource"].forEach((id) => {
-                const el = document.getElementById(id);
-                if (el) el.disabled = !editing;
-            });
-            document.getElementById("setProfileSaveRow").hidden = !editing;
-        };
-
-        document.getElementById("setAccountType")?.addEventListener("change", (e) => updateSettingsConditionalFields(e.target.value));
-        document.getElementById("setEditProfileBtn")?.addEventListener("click", () => toggleProfileEdit(true));
-        document.getElementById("acctEditProfileJumpBtn")?.addEventListener("click", () => {
-            toggleProfileEdit(true);
-            document.getElementById("settingsProfileCard")?.scrollIntoView({ behavior: "smooth" });
-        });
-        document.getElementById("setCancelProfileBtn")?.addEventListener("click", () => { renderSettingsPage(); toggleProfileEdit(false); });
-
-        // Avatar upload/remove
-        document.getElementById("setAvatarFileInput")?.addEventListener("change", (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-                app.state.student.avatarDataUrl = String(reader.result || "");
-                saveState();
-                syncProfileChrome();
-                showToast("Profile photo updated locally.", "success");
-            };
-            reader.readAsDataURL(file);
-        });
-        document.getElementById("setRemoveAvatarBtn")?.addEventListener("click", () => {
-            app.state.student.avatarDataUrl = "";
-            saveState();
-            syncProfileChrome();
-            showToast("Profile photo removed.", "info");
-        });
-
-        document.getElementById("setProfileForm")?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const prefName = document.getElementById("setPreferredName").value.trim();
-            const email = document.getElementById("setEmail").value.trim();
-            document.getElementById("setPreferredNameError").textContent = prefName ? "" : "Preferred name is required.";
-            document.getElementById("setEmailError").textContent = email.includes("@") ? "" : "Enter a valid email.";
-            if (!prefName || !email.includes("@")) return;
-
-            const s = app.state.student;
-            s.fullName = document.getElementById("setFullName").value.trim() || prefName;
-            s.preferredName = prefName;
-            s.email = email;
-            s.mobileNumber = document.getElementById("setMobileNumber").value.trim();
-            s.accountType = document.getElementById("setAccountType").value;
-            s.school = document.getElementById("setSchool").value.trim();
-            s.course = document.getElementById("setCourse").value.trim();
-            s.yearLevel = document.getElementById("setYearLevel").value;
-            s.occupation = document.getElementById("setOccupation").value.trim();
-            s.incomeSource = document.getElementById("setIncomeSource").value.trim();
-            saveState();
-            syncProfileChrome();
-            renderSettingsPage();
-            toggleProfileEdit(false);
-            showToast("Profile saved.", "success");
-        });
-
-        // Budget preferences
-        document.getElementById("setBudgetPeriod")?.addEventListener("change", (e) => {
-            document.getElementById("setCustomPeriodDaysGroup").hidden = e.target.value !== "custom";
-        });
-
-        document.getElementById("setBudgetPrefsForm")?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const wk = parseFloat(document.getElementById("setWeeklyAllowance").value || "0");
-            const mo = parseFloat(document.getElementById("setMonthlyLimit").value || "0");
-            if (Number.isNaN(wk) || wk < 0 || Number.isNaN(mo) || mo < 0) { showToast("Enter valid budget amounts.", "danger"); return; }
-            app.state.budgetConfig.period = document.getElementById("setBudgetPeriod").value;
-            app.state.budgetConfig.customDays = Math.max(1, parseInt(document.getElementById("setCustomPeriodDays").value || "14", 10));
-            app.state.budgetConfig.weekStartDay = parseInt(document.getElementById("setWeekStartDay").value || "1", 10);
-            app.state.budgetConfig.autoRenew = document.getElementById("setAutoRenewBudget").checked;
-            app.state.budgetConfig.carryUnused = document.getElementById("setCarryUnusedBudget").checked;
-            app.state.student.incomeFrequency = document.getElementById("setIncomeFrequency").value;
-            app.state.weeklyAllowance = wk;
-            app.state.monthlyLimit = mo;
-            app.state.schoolDays = Array.from(document.querySelectorAll("#setSchoolDaysChips input:checked")).map((i) => Number(i.value));
-            saveState();
-            evaluateNotifications();
-            showToast("Budget preferences saved.", "success");
-        });
-
-        // Savings preferences
-        document.getElementById("setSavingsPrefsForm")?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const sp = app.state.savingsPlan;
-            sp.enabled = document.getElementById("setSspEnabled").checked;
-            sp.paused = document.getElementById("setSspPaused").checked;
-            sp.showOnDashboard = document.getElementById("setShowSavingsOnHome").checked;
-            sp.suggestUnusedTransfer = document.getElementById("setUnusedToSavings").checked;
-            sp.mode = document.getElementById("setSspMode").value;
-            sp.value = Math.max(0, parseFloat(document.getElementById("setSspValue").value || "0"));
-            sp.emergencyTarget = Math.max(0, parseFloat(document.getElementById("setEmergencyTarget").value || "0"));
-            sp.contributionFrequency = document.getElementById("setSavingsContribFreq").value;
-            saveState();
-            showToast("Savings preferences saved.", "success");
-        });
-
-        // Categories CRUD + Archive/Restore
-        document.getElementById("setAddCategoryForm")?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const type = document.getElementById("setNewCategoryType").value;
-            const name = document.getElementById("setNewCategoryName").value.trim();
-            const color = document.getElementById("setNewCategoryColor").value || "#456882";
-            if (!name) return;
-            if (app.state.categories[type].some((c) => c.name.toLowerCase() === name.toLowerCase())) { showToast("Category already exists.", "warning"); return; }
-            app.state.categories[type].push({ name, color, archived: false });
-            document.getElementById("setNewCategoryName").value = "";
-            saveState();
-            renderSettingsCategories();
-            showToast(`Category "${name}" added.`, "success");
-        });
-
-        document.getElementById("setRestoreDefaultCatsBtn")?.addEventListener("click", () => {
-            app.state.categories = cloneDefaultCategories();
-            saveState();
-            renderSettingsCategories();
-            showToast("Default categories restored.", "info");
-        });
-
-        const handleCatAction = (e) => {
-            const editBtn = e.target.closest(".js-cat-edit");
-            if (editBtn) {
-                const type = editBtn.getAttribute("data-type");
-                const oldName = editBtn.getAttribute("data-name");
-                const next = window.prompt(`Rename "${oldName}" to:`, oldName);
-                if (!next || !next.trim() || next.trim() === oldName) return;
-                const trimmed = next.trim();
-                const catObj = app.state.categories[type].find((c) => c.name === oldName);
-                if (catObj) catObj.name = trimmed;
-                app.state.transactions.forEach((t) => { if (t.type === type && t.category === oldName) t.category = trimmed; });
-                app.state.categoryBudgets.forEach((b) => { if (b.category === oldName) b.category = trimmed; });
-                saveState();
-                renderSettingsCategories();
-                showToast("Category renamed (historical transactions preserved).", "success");
-                return;
-            }
-            const archBtn = e.target.closest(".js-cat-archive");
-            if (archBtn) {
-                const type = archBtn.getAttribute("data-type");
-                const name = archBtn.getAttribute("data-name");
-                const catObj = app.state.categories[type].find((c) => c.name === name);
-                if (!catObj) return;
-                catObj.archived = !catObj.archived;
-                saveState();
-                renderSettingsCategories();
-                showToast(catObj.archived ? `"${name}" archived (historical records preserved).` : `"${name}" restored.`, "info");
-            }
-        };
-        document.getElementById("setExpenseCategoryList")?.addEventListener("click", handleCatAction);
-        document.getElementById("setIncomeCategoryList")?.addEventListener("click", handleCatAction);
-
-        // Notifications & Push Permission
-        const bindNotif = (id, key) => document.getElementById(id)?.addEventListener("change", (e) => { app.state.notifPrefs[key] = e.target.checked; saveState(); evaluateNotifications(); });
-        bindNotif("notifChannelInApp", "inApp");
-        bindNotif("notifPrefDaily", "daily");
-        bindNotif("notifPrefBudget", "budget");
-        bindNotif("notifPrefBills", "bills");
-        bindNotif("notifPrefWeekly", "weekly");
-        bindNotif("notifPrefGoals", "goals");
-        bindNotif("notifPrefSummaries", "summaries");
-        bindNotif("notifHideAmounts", "hideAmounts");
-        bindNotif("smsOptInConsent", "smsOptIn");
-        document.getElementById("notifPreferredTime")?.addEventListener("change", (e) => { app.state.notifPrefs.preferredTime = e.target.value; saveState(); });
-        document.getElementById("notifQuietHours")?.addEventListener("change", (e) => { app.state.notifPrefs.quietHours = e.target.value; saveState(); });
-
-        document.getElementById("requestPushPermBtn")?.addEventListener("click", async () => {
-            if (!("Notification" in window)) { showToast("Browser notifications are not supported here.", "warning"); return; }
-            const perm = await Notification.requestPermission();
-            updatePushPermissionStatus();
-            showToast(perm === "granted" ? "Browser notification permission granted." : "Browser notification permission not granted.", "info");
-        });
-
-        // Appearance & Privacy
-        document.querySelectorAll('input[name="setThemeMode"]').forEach((r) => r.addEventListener("change", (e) => applyTheme(e.target.value)));
-        document.getElementById("setCurrencySelect")?.addEventListener("change", (e) => {
-            app.state.currencyCode = e.target.value;
-            localStorage.setItem("baonwise_currency", e.target.value);
-            saveState();
-            syncProfileChrome();
-            showToast(`Display currency set to ${e.target.value}.`, "info");
-        });
-        document.getElementById("setDateFormat")?.addEventListener("change", (e) => { app.state.preferences.dateFormat = e.target.value; saveState(); showToast("Date format updated.", "info"); });
-        document.getElementById("setTimezone")?.addEventListener("change", (e) => { app.state.preferences.timezone = e.target.value; saveState(); });
-        document.getElementById("setReducedMotion")?.addEventListener("change", (e) => { app.state.preferences.reducedMotion = e.target.checked; saveState(); applyTheme(app.state.themePreference); });
-        document.getElementById("setHideBalances")?.addEventListener("change", (e) => { app.state.preferences.hideBalances = e.target.checked; saveState(); showToast(e.target.checked ? "Financial balances hidden." : "Financial balances visible.", "info"); });
-
-        document.getElementById("acctDeleteJumpBtn")?.addEventListener("click", handleDeleteAccount);
-        document.getElementById("setLogoutBtn")?.addEventListener("click", handleLogout);
-    }
-
-    function handleDeleteAccount() {
-        openConfirmModal("Delete Account", "Clear your profile and return to the login screen?", () => {
-            localStorage.removeItem(STORAGE_KEY);
-            window.location.href = "/Home/Login";
-        });
-    }
-
-    function handleLogout() {
-        openConfirmModal("Log Out", "Return to the login screen?", () => { window.location.href = "/Home/Login"; });
-    }
-
-    /* ================= AUTH PAGES ================= */
-    function initAuthPages() {
-        document.querySelectorAll(".js-toggle-password").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const target = document.getElementById(btn.getAttribute("data-target"));
-                if (!target) return;
-                target.type = target.type === "password" ? "text" : "password";
-            });
-        });
-
-        document.getElementById("bwLoginForm")?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const email = document.getElementById("loginEmail").value.trim();
-            const pass = document.getElementById("loginPassword").value;
-            document.getElementById("loginEmailError").textContent = email.includes("@") ? "" : "Please enter a valid email address.";
-            document.getElementById("loginPasswordError").textContent = pass.length >= 6 ? "" : "Password must be at least 6 characters.";
-            if (!email.includes("@") || pass.length < 6) return;
-            if (app.state?.student) { app.state.student.email = email; saveState(); }
-            showToast("Signed in", "success");
-            setTimeout(() => { window.location.href = "/"; }, 450);
-        });
-
-        document.getElementById("continueDefaultBtn")?.addEventListener("click", () => {
-            localStorage.removeItem(STORAGE_KEY);
-            window.location.href = "/";
-        });
-
-        const regForm = document.getElementById("bwRegisterForm");
-        const onbForm = document.getElementById("bwOnboardingForm");
-        let pendingFullName = "";
-        let pendingEmail = "";
-
-        const syncOnboardAccountType = (type) => {
-            const isStu = isStudentAccount(type);
-            const stuFields = document.getElementById("onboardStudentFields");
-            const workFields = document.getElementById("onboardWorkFields");
-            const daysLbl = document.getElementById("onboardDaysLabel");
-            const budgetLbl = document.getElementById("onboardBudgetAmountLabel");
-            if (stuFields) stuFields.hidden = !isStu;
-            if (workFields) workFields.hidden = (type === "Student");
-            if (daysLbl) daysLbl.textContent = isStu ? "School days (Optional)" : "Working / active budget days (Optional)";
-            if (budgetLbl) budgetLbl.textContent = isStu ? "Allowance amount" : "Expected budget / income";
-        };
-        document.getElementById("onboardAccountType")?.addEventListener("change", (e) => syncOnboardAccountType(e.target.value));
-
-        regForm?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const fn = document.getElementById("regFirstName").value.trim();
-            const ln = document.getElementById("regLastName").value.trim();
-            const email = document.getElementById("regEmail").value.trim();
-            const pass = document.getElementById("regPassword").value;
-            const conf = document.getElementById("regConfirmPassword").value;
-
-            document.getElementById("regFirstNameError").textContent = fn ? "" : "First name is required.";
-            document.getElementById("regLastNameError").textContent = ln ? "" : "Last name is required.";
-            document.getElementById("regEmailError").textContent = email.includes("@") ? "" : "Enter a valid email address.";
-            document.getElementById("regPasswordError").textContent = pass.length >= 6 ? "" : "Password must be at least 6 characters.";
-            document.getElementById("regConfirmPasswordError").textContent = conf === pass ? "" : "Passwords do not match.";
-            if (!fn || !ln || !email.includes("@") || pass.length < 6 || conf !== pass) return;
-
-            pendingFullName = `${fn} ${ln}`;
-            pendingEmail = email;
-            regForm.hidden = true;
-            if (onbForm) {
-                onbForm.hidden = false;
-                document.getElementById("onboardPreferredName").value = fn;
-                syncOnboardAccountType(document.getElementById("onboardAccountType").value);
-            }
-        });
-
-        onbForm?.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const prefName = document.getElementById("onboardPreferredName").value.trim();
-            const weekly = parseFloat(document.getElementById("onboardWeeklyAllowance").value || "0");
-            const monthly = parseFloat(document.getElementById("onboardMonthlyLimit").value || "0");
-            document.getElementById("onboardNameError").textContent = prefName ? "" : "Preferred name is required.";
-            document.getElementById("onboardWeeklyError").textContent = (!Number.isNaN(weekly) && weekly >= 0) ? "" : "Enter 0 or higher.";
-            document.getElementById("onboardMonthlyError").textContent = (!Number.isNaN(monthly) && monthly >= 0) ? "" : "Enter 0 or higher.";
-            if (!prefName || Number.isNaN(weekly) || weekly < 0 || Number.isNaN(monthly) || monthly < 0) return;
-
-            const accountType = document.getElementById("onboardAccountType").value;
-            const currencyCode = document.getElementById("onboardCurrency").value || "PHP";
-            const freshState = createDefaultStateFromServer(null);
-            freshState.isCustomProfile = true;
-            freshState.student = {
-                ...freshState.student,
-                fullName: pendingFullName || prefName,
-                preferredName: prefName,
-                email: pendingEmail || "student@baonwise.ph",
-                accountType,
-                school: document.getElementById("onboardSchool").value.trim(),
-                course: document.getElementById("onboardCourse").value.trim(),
-                yearLevel: document.getElementById("onboardYearLevel").value,
-                occupation: document.getElementById("onboardOccupation").value.trim(),
-                incomeSource: document.getElementById("onboardIncomeSource").value.trim(),
-                incomeFrequency: document.getElementById("onboardIncomeFrequency").value
-            };
-            freshState.weeklyAllowance = weekly;
-            freshState.monthlyLimit = monthly;
-            freshState.schoolDays = Array.from(document.querySelectorAll("#onboardSchoolDays input:checked")).map((i) => Number(i.value));
-            freshState.currencyCode = currencyCode;
-            freshState.transactions = [];
-            freshState.categoryBudgets = [];
-            freshState.savingsGoals = [];
-
-            localStorage.setItem("baonwise_currency", currencyCode);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
-            showToast(`Welcome, ${prefName}!`, "success");
-            setTimeout(() => { window.location.href = "/"; }, 450);
-        });
-    }
-
-    /* ================= ADD / EDIT TRANSACTION MODAL ================= */
-    function populateModalCategories(type, selectedVal = "") {
-        const select = document.getElementById("txCategorySelect");
-        if (!select) return;
-        const list = (app.state.categories[type] || []).filter((c) => !c.archived || c.name === selectedVal).map((c) => c.name);
-        select.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-        if (selectedVal && list.includes(selectedVal)) select.value = selectedVal;
-    }
-
-    function openTransactionModalForEdit(tx) {
-        document.getElementById("txEditIdInput").value = tx.id;
-        document.getElementById("addTxModalTitle").textContent = "Edit Transaction";
-        document.getElementById("submitAddTxLabel").textContent = "Update Transaction";
-        const radio = document.querySelector(`input[name="Type"][value="${tx.type}"]`);
-        if (radio) radio.checked = true;
-        populateModalCategories(tx.type, tx.category);
-        document.getElementById("txDescriptionInput").value = tx.description;
-        document.getElementById("txAmountInput").value = tx.amount;
-        document.getElementById("txDateInput").value = tx.date;
-        document.getElementById("txNotesInput").value = tx.notes || "";
-        openModal("addTxModalBackdrop");
-    }
-
-    function initAddTransactionModal() {
-        const form = document.getElementById("addTransactionForm");
-        if (!form) return;
-
-        document.getElementById("openAddTxModalBtn")?.addEventListener("click", () => {
-            form.reset();
-            document.getElementById("txEditIdInput").value = "";
-            document.getElementById("addTxModalTitle").textContent = "Add Transaction";
-            document.getElementById("submitAddTxLabel").textContent = "Save Transaction";
-            document.getElementById("txDateInput").value = toIsoDate(new Date());
-            populateModalCategories("expense");
-            openModal("addTxModalBackdrop");
-            document.getElementById("txDescriptionInput")?.focus();
-        });
-        document.getElementById("closeAddTxModalBtn")?.addEventListener("click", () => closeModal("addTxModalBackdrop"));
-        document.getElementById("cancelAddTxBtn")?.addEventListener("click", () => closeModal("addTxModalBackdrop"));
-        document.querySelectorAll('input[name="Type"]').forEach((r) => r.addEventListener("change", (e) => populateModalCategories(e.target.value)));
-
-        form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const editId = document.getElementById("txEditIdInput").value;
-            const payload = {
-                Type: document.querySelector('input[name="Type"]:checked')?.value || "expense",
-                Description: document.getElementById("txDescriptionInput")?.value.trim() || "",
-                Amount: parseFloat(document.getElementById("txAmountInput")?.value || "0"),
-                Category: document.getElementById("txCategorySelect")?.value || "Others",
-                Date: document.getElementById("txDateInput")?.value || toIsoDate(new Date()),
-                Notes: document.getElementById("txNotesInput")?.value.trim() || ""
-            };
-
-            document.getElementById("txDescriptionError").textContent = payload.Description ? "" : "Description is required.";
-            document.getElementById("txAmountError").textContent = (!Number.isNaN(payload.Amount) && payload.Amount > 0) ? "" : "Enter an amount above 0.";
-            document.getElementById("txDateError").textContent = payload.Date ? "" : "Date is required.";
-            if (!payload.Description || Number.isNaN(payload.Amount) || payload.Amount <= 0 || !payload.Date) return;
-
-            if (editId) {
-                const idx = app.state.transactions.findIndex((t) => t.id === editId);
-                if (idx >= 0) {
-                    app.state.transactions[idx] = { ...app.state.transactions[idx], description: payload.Description, category: payload.Category, date: payload.Date, type: payload.Type, amount: payload.Amount, notes: payload.Notes };
-                    saveState(); evaluateNotifications(); refreshCurrentPage(); closeModal("addTxModalBackdrop"); showToast("Transaction updated.", "success");
-                }
-                return;
-            }
-
-            try {
-                const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
-                const res = await fetch(form.getAttribute("action") || "/Home/AddTransaction", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json", ...(token ? { RequestVerificationToken: token } : {}) },
-                    body: JSON.stringify(payload)
-                });
-                if (!res.ok) {
-                    const errBody = await res.json().catch(() => ({}));
-                    showToast(errBody.message || "Could not save transaction.", "danger");
-                    return;
-                }
-                const data = await res.json();
-                app.state.transactions.unshift({
-                    id: data?.transaction?.id || `tx-${Date.now()}`,
-                    description: payload.Description, category: payload.Category, date: payload.Date,
-                    type: payload.Type, amount: payload.Amount, notes: payload.Notes
-                });
-                saveState(); evaluateNotifications(); refreshCurrentPage(); closeModal("addTxModalBackdrop"); showToast("Transaction added!", "success");
-            } catch {
-                showToast("Network error while saving transaction.", "danger");
-            }
-        });
-    }
-
-    function refreshCurrentPage() {
-        const page = document.body.getAttribute("data-page");
-        if (page === "Home") {
-            const insightsPanel = document.getElementById("homeInsightsPanel");
-            const insightsBtn = document.getElementById("toggleHomeInsightsBtn");
-            const insightsLabel = document.getElementById("toggleHomeInsightsLabel");
-            insightsBtn?.addEventListener("click", () => {
-                if (!insightsPanel) return;
-                const willShow = insightsPanel.hidden;
-                insightsPanel.hidden = !willShow;
-                insightsBtn.setAttribute("aria-expanded", String(willShow));
-                if (insightsLabel) insightsLabel.textContent = willShow ? "Hide Charts & Insights" : "Show Charts & Insights";
-                if (willShow) setTimeout(renderHomeCharts, 30);
-            });
-            renderHomePage();
-        }
-        if (page === "WeeklyBudget") renderWeeklyBudgetPage();
-        if (page === "Transactions") renderTransactionsPage();
-        if (page === "BudgetsGoals") renderBudgetsGoalsPage();
-        if (page === "Analytics") renderAnalyticsPage();
-        if (page === "Settings") renderSettingsPage();
-    }
-
-    /* ================= SHELL INTERACTIONS ================= */
-    function initShellInteractions() {
-        const sidebar = document.getElementById("appSidebar");
-        const backdrop = document.getElementById("sidebarBackdrop");
-        const menuBtn = document.getElementById("mobileMenuToggleBtn");
-        if (sidebar && backdrop && menuBtn) {
-            const closeDrawer = () => { sidebar.classList.remove("is-open"); backdrop.classList.remove("is-visible"); menuBtn.setAttribute("aria-expanded", "false"); };
-            menuBtn.addEventListener("click", () => { const open = sidebar.classList.toggle("is-open"); backdrop.classList.toggle("is-visible", open); menuBtn.setAttribute("aria-expanded", String(open)); });
-            backdrop.addEventListener("click", closeDrawer);
-        }
-
-        document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
-            applyTheme((document.documentElement.getAttribute("data-theme") || "light") === "light" ? "dark" : "light");
-        });
-
-        document.getElementById("globalCurrencySelect")?.addEventListener("change", (e) => {
-            app.state.currencyCode = e.target.value;
-            localStorage.setItem("baonwise_currency", e.target.value);
-            saveState(); syncProfileChrome(); refreshCurrentPage(); evaluateNotifications();
-            showToast(`Display currency set to ${e.target.value}`, "info");
-        });
-
-        const setupDropdown = (btnId, panelId) => {
-            const btn = document.getElementById(btnId);
-            const panel = document.getElementById(panelId);
-            if (!btn || !panel) return;
-            btn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                const willOpen = panel.hidden;
-                document.querySelectorAll(".bw-dropdown-panel").forEach((p) => { p.hidden = true; });
-                panel.hidden = !willOpen;
-                btn.setAttribute("aria-expanded", String(willOpen));
-            });
-            panel.addEventListener("click", (e) => e.stopPropagation());
-        };
-        setupDropdown("notificationBellBtn", "notificationDropdownPanel");
-        setupDropdown("accountMenuBtn", "accountDropdownPanel");
-        document.addEventListener("click", () => document.querySelectorAll(".bw-dropdown-panel").forEach((p) => { p.hidden = true; }));
-
-        document.getElementById("notifFilterTabs")?.addEventListener("click", (e) => {
-            const tab = e.target.closest(".bw-notif-tab");
-            if (!tab) return;
-            app.notifFilter = tab.getAttribute("data-filter") || "all";
-            document.querySelectorAll(".bw-notif-tab").forEach((t) => t.classList.toggle("is-active", t === tab));
-            renderNotifications();
-        });
-
-        document.getElementById("markAllNotifsReadBtn")?.addEventListener("click", () => {
-            (app.state.notifications || []).forEach((n) => { n.read = true; });
-            saveState(); renderNotifications();
-        });
-
-        document.getElementById("notificationList")?.addEventListener("click", (e) => {
-            const readBtn = e.target.closest(".js-notif-read");
-            if (readBtn) {
-                e.stopPropagation();
-                const n = app.state.notifications.find((x) => x.key === readBtn.getAttribute("data-key"));
-                if (n) { n.read = true; saveState(); renderNotifications(); }
-                return;
-            }
-            const disBtn = e.target.closest(".js-notif-dismiss");
-            if (disBtn) {
-                e.stopPropagation();
-                const n = app.state.notifications.find((x) => x.key === disBtn.getAttribute("data-key"));
-                if (n) { n.dismissed = true; saveState(); renderNotifications(); }
-                return;
-            }
-            const item = e.target.closest(".bw-notif-item");
-            if (item) {
-                const key = item.getAttribute("data-key");
-                const href = item.getAttribute("data-href");
-                const n = app.state.notifications.find((x) => x.key === key);
-                if (n) { n.read = true; saveState(); }
-                if (href) window.location.href = href;
-            }
-        });
-
-        document.getElementById("topbarLogoutBtn")?.addEventListener("click", handleLogout);
-        document.getElementById("bwConfirmOkBtn")?.addEventListener("click", () => {
-            const cb = app.confirmCallback; app.confirmCallback = null; closeModal("bwConfirmModalBackdrop");
-            if (typeof cb === "function") cb();
-        });
-        ["bwConfirmCancelBtn", "bwConfirmCloseBtn"].forEach((id) => {
-            document.getElementById(id)?.addEventListener("click", () => { app.confirmCallback = null; closeModal("bwConfirmModalBackdrop"); });
-        });
-        document.querySelectorAll(".js-close-modal").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.getAttribute("data-modal"))));
-        document.querySelectorAll(".bw-modal-backdrop").forEach((bd) => bd.addEventListener("click", (e) => { if (e.target === bd) closeModal(bd.id); }));
-        document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape") {
-                closeAllModals();
-                document.querySelectorAll(".bw-dropdown-panel").forEach((p) => { p.hidden = true; });
-                document.querySelectorAll(".bw-row-menu").forEach((m) => { m.hidden = true; });
-                document.getElementById("appSidebar")?.classList.remove("is-open");
-                document.getElementById("sidebarBackdrop")?.classList.remove("is-visible");
-            }
-        });
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-        loadState();
-        applyTheme(app.state.themePreference || "light");
-        syncProfileChrome();
-        initShellInteractions();
-        initAddTransactionModal();
-
-        const page = document.body.getAttribute("data-page");
-        if (page === "Auth") { initAuthPages(); return; }
-        evaluateNotifications();
-        if (page === "Home") {
-            const insightsPanel = document.getElementById("homeInsightsPanel");
-            const insightsBtn = document.getElementById("toggleHomeInsightsBtn");
-            const insightsLabel = document.getElementById("toggleHomeInsightsLabel");
-            insightsBtn?.addEventListener("click", () => {
-                if (!insightsPanel) return;
-                const willShow = insightsPanel.hidden;
-                insightsPanel.hidden = !willShow;
-                insightsBtn.setAttribute("aria-expanded", String(willShow));
-                if (insightsLabel) insightsLabel.textContent = willShow ? "Hide Charts & Insights" : "Show Charts & Insights";
-                if (willShow) setTimeout(renderHomeCharts, 30);
-            });
-            renderHomePage();
-        }
-        if (page === "WeeklyBudget") { initWeeklyBudgetEvents(); renderWeeklyBudgetPage(); }
-        if (page === "Transactions") { initTransactionsEvents(); renderTransactionsPage(); }
-        if (page === "BudgetsGoals") { initBudgetsGoalsEvents(); renderBudgetsGoalsPage(); }
-        if (page === "Analytics") { initAnalyticsEvents(); renderAnalyticsPage(); }
-        if (page === "Settings") { initSettingsEvents(); renderSettingsPage(); }
-    });
-
-    window.BaonWise = { showToast };
-})();
+                    g.history.unshift({ date: toIsoDate(new Date()), type: mode
