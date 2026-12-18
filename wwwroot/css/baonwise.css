@@ -3754,7 +3754,7 @@ a {
 }
 
 /* ============================================================
-   RESTORED WARM BROWN + CLEAN LOGIN EYE, FORGOT & CENTERED ORDER
+   RESTORED WARM BROWN 
    ============================================================ */
 .bw-auth-body {
     margin: 0;
@@ -4126,4 +4126,386 @@ a {
     font-size: 13px;
     font-weight: 600;
     color: #2e7d5b;
+}
+
+/* ============================================================
+   BAONWISE LOGO PALETTE OVERRIDE (COZY COCOA, BLUSH & PESO GOLD)
+   ============================================================ */
+:root,
+html[data-bw-mode="light"],
+body.bw-force-light {
+    --bw-espresso: #5E3E2F;
+    --bw-espresso-deep: #492F23;
+    --bw-slate: #B86B52;
+    --bw-slate-hover: #9E5741;
+    --bw-dusty: #E3A593;
+    --bw-dusty-soft: rgba(184, 107, 82, 0.16);
+    --bw-beige: #EADFD2;
+    --bw-beige-border: #D6C4B2;
+    --bw-cream: #F3EAE0;
+    --bw-white: #FBF6F0;
+    --bw-charcoal: #2B1E18;
+
+    --bw-bg-app: #F3EAE0;
+    --bw-bg-card: #FBF6F0;
+    --bw-bg-topbar: rgba(243, 234, 224, 0.92);
+    --bw-bg-subtle: #EAE0D5;
+    --bw-bg-input: #FDF9F4;
+    --bw-text-main: #2B1E18;
+    --bw-text-muted: #6E5A4F;
+    --bw-border: #DECDBE;
+    --bw-border-subtle: #E9DBD0;
+
+    --bw-success: #3F8262;
+    --bw-success-bg: rgba(63, 130, 98, 0.14);
+    --bw-warning: #C98A1E;
+    --bw-warning-bg: rgba(212, 154, 42, 0.16);
+    --bw-danger: #B84A4A;
+    --bw-danger-bg: rgba(184, 74, 74, 0.14);
+
+    --bw-shadow-sm: 0 4px 14px rgba(43, 30, 24, 0.06);
+    --bw-shadow-md: 0 10px 26px rgba(43, 30, 24, 0.10);
+    --bw-shadow-modal: 0 24px 48px rgba(43, 30, 24, 0.20);
+}
+
+[data-theme="dark"],
+html[data-bw-mode="dark"],
+body.bw-force-dark {
+    --bw-espresso: #3A261D;
+    --bw-espresso-deep: #2B1B14;
+    --bw-slate: #C97B63;
+    --bw-slate-hover: #B4664E;
+    --bw-dusty: #E8B8A8;
+    --bw-dusty-soft: rgba(232, 184, 168, 0.15);
+    --bw-beige: #33251F;
+    --bw-beige-border: #4A372E;
+    --bw-cream: #1C1512;
+    --bw-white: #261D19;
+    --bw-charcoal: #F5ECE3;
+
+    --bw-bg-app: #1C1512;
+    --bw-bg-card: #261D19;
+    --bw-bg-topbar: rgba(28, 21, 18, 0.92);
+    --bw-bg-subtle: #312621;
+    --bw-bg-input: #2D221D;
+    --bw-text-main: #F5ECE3;
+    --bw-text-muted: #B8A598;
+    --bw-border: #3D2F29;
+    --bw-border-subtle: #332722;
+
+    --bw-success: #5FB389;
+    --bw-success-bg: rgba(95, 179, 137, 0.16);
+    --bw-warning: #E3AC42;
+    --bw-warning-bg: rgba(227, 172, 66, 0.16);
+    --bw-danger: #E07A7A;
+    --bw-danger-bg: rgba(224, 122, 122, 0.16);
+
+    --bw-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.30);
+    --bw-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.40);
+}
+
+/* Auth / Login / Register pages */
+.bw-auth-body,
+.bw-auth-main {
+    background: var(--bw-bg-app) !important;
+    color: var(--bw-text-main) !important;
+}
+
+.bw-auth-brand-panel {
+    background: linear-gradient(160deg, var(--bw-espresso) 0%, var(--bw-espresso-deep) 100%) !important;
+    color: #FBF6F0 !important;
+    border-right: 1px solid rgba(251, 246, 240, 0.12);
+}
+
+.bw-auth-card {
+    background: var(--bw-bg-card) !important;
+    color: var(--bw-text-main) !important;
+    border: 1px solid var(--bw-border) !important;
+    box-shadow: var(--bw-shadow-md) !important;
+}
+
+.bw-mini-chart-card,
+.bw-savings-preview-card {
+    background: rgba(251, 246, 240, 0.10) !important;
+    border-color: rgba(232, 184, 168, 0.28) !important;
+}
+
+.bw-mini-coin {
+    background: #E3AC42 !important;
+    color: #2B1E18 !important;
+}
+
+.bw-mini-bars span.is-peak,
+.bw-savings-bars span.is-active,
+.bw-savings-fill {
+    background: #E8B8A8 !important;
+}
+
+/* Auth links & Forgot password */
+.bw-auth-card a,
+.bw-auth-footer a,
+.bw-create-account-link,
+a[href*="Register"],
+.bw-forgot-link,
+.bw-back-home-link {
+    color: var(--bw-slate) !important;
+    font-weight: 700;
+}
+
+.bw-auth-card a:hover,
+.bw-auth-footer a:hover,
+.bw-create-account-link:hover,
+a[href*="Register"]:hover,
+.bw-forgot-link:hover,
+.bw-back-home-link:hover {
+    color: var(--bw-slate-hover) !important;
+}
+
+/* Notification tabs & switches */
+#notifFilterTabs .bw-notif-tab:hover,
+#notifFilterTabs .bw-notif-tab:focus-visible {
+    background-color: var(--bw-dusty-soft) !important;
+    color: var(--bw-text-main) !important;
+}
+
+#notifFilterTabs .bw-notif-tab.is-active,
+#notifFilterTabs .bw-notif-tab[aria-selected="true"] {
+    background-color: var(--bw-slate) !important;
+    color: #FBF6F0 !important;
+}
+
+.bw-switch:checked {
+    background-color: var(--bw-slate) !important;
+}
+
+/* Hide standalone "Or" */
+.bw-auth-or,
+.bw-or-divider,
+.bw-or-row,
+.bw-hidden-cleanup {
+    display: none !important;
+}
+
+/* ============================================================
+   HIDE "SECTION A / SECTION E / ETC." EYEBROWS + ALIGN PROFILE & AVATARS
+   ============================================================ */
+.bw-eyebrow,
+.bw-section-eyebrow,
+.bw-card-eyebrow,
+[class*="section-label"] {
+    display: none !important;
+}
+
+/* Topbar profile pill alignment */
+.bw-profile-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 0.55rem !important;
+    padding: 0.28rem 0.75rem 0.28rem 0.32rem !important;
+    line-height: 1.2 !important;
+}
+
+.bw-profile-avatar,
+.bw-avatar,
+.js-student-avatar {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    flex-shrink: 0 !important;
+    text-align: center !important;
+    line-height: 1 !important;
+}
+
+.bw-profile-avatar img,
+.bw-avatar img,
+.js-student-avatar img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    display: block !important;
+    border-radius: inherit !important;
+}
+
+.bw-profile-info {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    text-align: left !important;
+    gap: 0.08rem !important;
+    line-height: 1.15 !important;
+}
+
+.bw-profile-name,
+.bw-profile-role {
+    display: block !important;
+    text-align: left !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Settings profile header & sidebar profile alignment */
+.bw-settings-profile-head {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.9rem !important;
+}
+
+.bw-student-card {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.7rem !important;
+}
+
+.bw-student-meta {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    text-align: left !important;
+    line-height: 1.2 !important;
+}
+
+/* ============================================================
+   TOPBAR CURRENCY SELECT & BUTTON FIX (NO GIANT ZOOM)
+   ============================================================ */
+#globalCurrencySelect,
+.bw-topbar select,
+.bw-header select {
+    width: auto !important;
+    min-width: 96px !important;
+    max-width: 150px !important;
+    height: 36px !important;
+    padding: 0 28px 0 12px !important;
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+}
+
+.bw-topbar,
+.bw-header {
+    min-height: 60px !important;
+    max-height: 76px !important;
+    overflow: visible !important;
+}
+
+/* ============================================================
+   FIX: "SAVE ALLOWANCE" BESIDE INPUT + COMPACT "PHP (₱)" PILL
+   ============================================================ */
+
+/* 1. Save Allowance button right next to the Weekly Allowance input box */
+.bw-allowance-row,
+.bw-allowance-input-group,
+.bw-weekly-allowance-row,
+[class*="allowance"] .bw-input-row,
+[class*="allowance"] form > div:has(input):has(button) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+}
+
+#saveAllowanceBtn,
+button[id*="saveAllowance"],
+button[class*="save-allowance"],
+.bw-save-allowance-btn {
+    position: static !important;
+    transform: none !important;
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 40px !important;
+    padding: 0 18px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    line-height: 1 !important;
+}
+
+/* 2. Compact "PHP (₱)" selector right-fitted around the text */
+#globalCurrencySelect,
+select.bw-currency-select,
+.bw-topbar select,
+.bw-header select,
+header select {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 34px !important;
+    padding: 0 24px 0 10px !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+}
+
+/* Keep topbar controls tight with small even spacing */
+.bw-topbar-actions,
+.bw-header-actions,
+.bw-topbar-right,
+header .bw-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex: 0 0 auto !important;
+}
+
+.bw-topbar-actions > *,
+.bw-header-actions > *,
+.bw-topbar-right > * {
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+}
+
+#themeToggleBtn,
+#notificationBellBtn,
+.bw-icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+}
+
+/* ============================================================
+   HIDE "CONTINUE TO WORKSPACE" BUTTON ON LOGIN
+   ============================================================ */
+.bw-workspace-quick,
+.bw-continue-workspace,
+.bw-continue-workspace-btn,
+a[href*="Workspace"],
+a[href*="workspace"],
+button[data-action*="workspace"],
+button[class*="workspace"] {
+    display: none !important;
+}
+
+/* ============================================================
+   FORCE HIDE "CONTINUE TO WORKSPACE (J)" ON LOGIN
+   ============================================================ */
+#continueDefaultBtn,
+.bw-workspace-line,
+.bw-login-footer-spaced .bw-workspace-line,
+.bw-login-footer-spaced button[id*="continue"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
 }
