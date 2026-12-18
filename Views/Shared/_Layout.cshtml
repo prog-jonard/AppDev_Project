@@ -2,6 +2,9 @@
     var activeNav = ViewData["ActiveNav"]?.ToString() ?? "Home";
     var breadcrumb = ViewData["Breadcrumb"]?.ToString() ?? "Home";
     var pageTitle = ViewData["Title"]?.ToString() ?? breadcrumb;
+    var signedInName = User.Identity?.IsAuthenticated == true ? (User.Identity.Name ?? "J") : "J";
+    var shortName = signedInName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "J";
+    var initials = shortName.Length >= 2 ? shortName[..2].ToUpperInvariant() : shortName.ToUpperInvariant();
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -71,9 +74,9 @@
 
             <div class="bw-sidebar-footer">
                 <a asp-controller="Home" asp-action="Settings" class="bw-student-card" title="Manage student profile">
-                    <div class="bw-avatar js-student-avatar">J</div>
+                    <div class="bw-avatar js-student-avatar">@initials</div>
                     <div class="bw-student-meta">
-                        <div class="bw-student-name js-student-name">J</div>
+                        <div class="bw-student-name js-student-name">@shortName</div>
                         <div class="bw-student-course js-student-program">Student</div>
                     </div>
                 </a>
@@ -170,9 +173,9 @@
                     <div class="bw-dropdown-wrap" id="accountDropdownWrap">
                         <button type="button" class="bw-profile-pill" id="accountMenuBtn"
                                 aria-label="Student account menu" aria-haspopup="true" aria-expanded="false">
-                            <span class="bw-profile-avatar js-student-avatar">J</span>
+                            <span class="bw-profile-avatar js-student-avatar">@initials</span>
                             <span class="bw-profile-info">
-                                <span class="bw-profile-name js-student-name">J</span>
+                                <span class="bw-profile-name js-student-name">@shortName</span>
                                 <span class="bw-profile-role js-student-role">Student</span>
                             </span>
                             <span class="bw-profile-chevron" aria-hidden="true">
@@ -181,9 +184,9 @@
                         </button>
                         <div class="bw-dropdown-panel bw-account-panel" id="accountDropdownPanel" role="menu" hidden>
                             <div class="bw-account-summary">
-                                <div class="bw-avatar js-student-avatar">J</div>
+                                <div class="bw-avatar js-student-avatar">@initials</div>
                                 <div class="bw-account-summary-text">
-                                    <strong class="js-student-name">J</strong>
+                                    <strong class="js-student-name">@shortName</strong>
                                     <span class="bw-muted-xs js-student-program">Student</span>
                                 </div>
                             </div>
@@ -196,11 +199,13 @@
                                 @await Html.PartialAsync("_Icon", "log-in")
                                 <span>Switch / Log In</span>
                             </a>
-                            <button type="button" class="bw-dropdown-item is-danger" id="topbarLogoutBtn"
-                                    role="menuitem">
-                                @await Html.PartialAsync("_Icon", "log-out")
-                                <span>Log Out</span>
-                            </button>
+                            <form asp-controller="Auth" asp-action="Logout" method="post" style="display:contents">
+                                <button type="submit" class="bw-dropdown-item is-danger" id="topbarLogoutBtn"
+                                        role="menuitem">
+                                    @await Html.PartialAsync("_Icon", "log-out")
+                                    <span>Log Out</span>
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>

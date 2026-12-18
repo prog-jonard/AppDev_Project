@@ -1,5 +1,3 @@
-/* Safe BaonWise UI, Dark/Light Polish, Brown Create Account & Role-Aware Settings */
-
 html[data-bw-mode="dark"] .bw-auth-main,
 body.bw-force-dark .bw-auth-main {
     background-color: #12171e;
