@@ -1,9 +1,11 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
     <title>@ViewData["Title"] - BaonWise</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -78,6 +80,7 @@
     <script src="~/js/baonwise-buttons-fix.js" asp-append-version="true"></script>
     <script src="~/js/baonwise-complete.js" asp-append-version="true"></script>
     <script src="~/js/baonwise-final-fix.js" asp-append-version="true"></script>
+    <script src="~/js/baonwise-auth.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 
