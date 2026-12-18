@@ -157,13 +157,34 @@
                     var addr = ((forgotEmail && forgotEmail.value) || (loginEmail && loginEmail.value) || "").trim();
                     if (!addr || addr.indexOf("@") === -1) {
                         if (forgotErr) forgotErr.textContent = "Please enter a valid email address.";
+                        if (forgotOk) forgotOk.hidden = true;
                         return;
                     }
                     if (forgotErr) forgotErr.textContent = "";
-                    if (forgotOk) {
-                        forgotOk.textContent = "Password reset link sent to " + addr + ".";
-                        forgotOk.hidden = false;
-                    }
+                    if (forgotOk) forgotOk.hidden = true;
+                    sendReset.disabled = true;
+                    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+                    fetch("/Auth/ForgotPassword", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/json", "RequestVerificationToken": csrf },
+                        body: JSON.stringify({ email: addr })
+                    }).then(function (res) {
+                        return res.json().catch(function () { return {}; }).then(function (data) {
+                            if (!res.ok || !data.success) {
+                                if (forgotErr) forgotErr.textContent = data.message || "Could not send the reset email.";
+                                return;
+                            }
+                            if (forgotOk) {
+                                forgotOk.textContent = data.message || "If that email is registered, a reset link is on its way.";
+                                forgotOk.hidden = false;
+                            }
+                        });
+                    }).catch(function () {
+                        if (forgotErr) forgotErr.textContent = "Could not reach the server.";
+                    }).finally(function () {
+                        sendReset.disabled = false;
+                    });
                 });
             }
         });

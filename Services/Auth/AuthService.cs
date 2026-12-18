@@ -1,4 +1,6 @@
 using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using BaonWise.Data;
 using BaonWise.Models.Auth;
 using BaonWise.Models.Entities;
@@ -130,6 +132,44 @@ public class AuthService : IAuthService
 
         await _db.SaveChangesAsync();
         return ServiceResult<User>.Ok(user);
+    }
+
+    public async Task<string?> CreatePasswordResetTokenAsync(string email)
+    {
+        var normalized = (email ?? string.Empty).Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == normalized);
+        if (user == null) return null;
+
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        user.SetPasswordResetToken(HashToken(token), DateTime.UtcNow.AddMinutes(30));
+        await _db.SaveChangesAsync();
+        return token;
+    }
+
+    public async Task<ServiceResult<User>> ResetPasswordAsync(string email, string token, string newPassword)
+    {
+        var passwordError = ValidatePassword(newPassword);
+        if (passwordError != null)
+            return ServiceResult<User>.Fail("password", passwordError);
+
+        var normalized = (email ?? string.Empty).Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == normalized);
+        if (user == null || !user.PasswordResetTokenMatches(HashToken(token), DateTime.UtcNow))
+            return ServiceResult<User>.Fail(ServiceResult<User>.FormKey, "This reset link is invalid or has expired.");
+
+        user.ChangePasswordHash(_hasher.Hash(newPassword));
+        user.ClearPasswordResetToken();
+        await _db.SaveChangesAsync();
+        return ServiceResult<User>.Ok(user);
+    }
+
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToHexString(bytes);
     }
 
     // ---------------- Validation helpers ----------------

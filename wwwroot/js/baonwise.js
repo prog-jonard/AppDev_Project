@@ -52,7 +52,7 @@
             .replace(/&/g, "&")
             .replace(/</g, "<")
             .replace(/>/g, ">")
-            .replace(/"/g, """)
+            .replace(/"/g, "&quot;")
             .replace(/'/g, "'");
     }
 
@@ -344,7 +344,10 @@
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed && parsed.student) {
+                const serverEmail = (serverData?.student?.email || "").trim().toLowerCase();
+                const savedEmail = (parsed?.student?.email || "").trim().toLowerCase();
+                const sameAccount = !serverEmail || !savedEmail || serverEmail === savedEmail;
+                if (parsed && parsed.student && sameAccount) {
                     const def = createDefaultStateFromServer(serverData);
                     app.state = {
                         ...def,
@@ -456,7 +459,7 @@
         const weeklyAllowance = Number(app.state?.weeklyAllowance || 0);
         const plannedSavings = computePlannedSavings(weeklyAllowance);
         const spendableBudget = Math.max(0, weeklyAllowance - plannedSavings);
-        const weeklyRemaining = spendableBudget - weeklySpent;
+        const weeklyRemaining = weeklyAllowance - weeklySpent;
 
         const schoolDays = app.state?.schoolDays || [];
         const days = Array.from({ length: 7 }, (_, idx) => {
@@ -784,7 +787,7 @@
         if (typeof Chart === "undefined") return;
         const page = document.body.getAttribute("data-page");
         if (page === "Home") renderHomeCharts();
-        if (page === "Analytics") renderAnalyticsPage();
+        if (page === "Analytics" && typeof renderAnalyticsPage === "function") renderAnalyticsPage();
     }
 
     /* ================= HOME PAGE ================= */
@@ -940,7 +943,7 @@
             const monthly = computeMonthlyMetrics();
             const catTotals = {};
             monthly.expenseTxs.forEach((t) => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
-            const entries = Object.entries(catTotals).sort((a, b2) => b2[1] - a2[1]);
+            const entries = Object.entries(catTotals).sort((a, b2) => b2[1] - a[1]);
             if (entries.length === 0) { donutEmpty.hidden = false; legendEl.innerHTML = ""; }
             else {
                 donutEmpty.hidden = true;
@@ -1057,11 +1060,28 @@
             const weekExpenses = app.state.transactions.filter((t) => t.type === "expense" && t.date >= startIso && t.date <= endIso);
             const cats = {};
             weekExpenses.forEach((t) => { cats[t.category] = (cats[t.category] || 0) + t.amount; });
-            const entries = Object.entries(cats).sort((a, b2) => b2[1] - a2[1]);
+            const entries = Object.entries(cats).sort((a, b2) => b2[1] - a[1]);
             bdEl.innerHTML = entries.length === 0
                 ? `<div class="bw-empty-state">No expenses recorded for this week yet.</div>`
                 : entries.map(([cat, amt]) => `<div class="bw-breakdown-row"><strong>${escapeHtml(cat)}</strong><span class="is-negative"><strong>${formatMoney(amt)}</strong></span></div>`).join("");
         }
+    }
+
+    function saveBudgetToServer() {
+        const token = document.querySelector('#addTransactionForm input[name="__RequestVerificationToken"]')?.value || "";
+        if (!token) return;
+        const server = readInitialServerState();
+        const monthly = Number(server?.monthlyBudgetLimit?.limitAmount ?? app.state.monthlyLimit ?? 0);
+        fetch("/Home/SaveWeeklyBudget", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "RequestVerificationToken": token },
+            body: JSON.stringify({
+                weeklyAllowance: Number(app.state.weeklyAllowance) || 0,
+                monthlyBudgetLimit: monthly,
+                schoolDays: app.state.schoolDays || []
+            })
+        }).catch(() => { /* the on-screen budget still updated */ });
     }
 
     function initWeeklyBudgetEvents() {
@@ -1071,6 +1091,7 @@
             if (Number.isNaN(val) || val < 0) { showToast("Enter a valid non-negative budget.", "danger"); return; }
             app.state.weeklyAllowance = val;
             saveState();
+            saveBudgetToServer();
             evaluateNotifications();
             renderWeeklyBudgetPage();
             showToast("Weekly budget updated.", "success");
@@ -1079,6 +1100,7 @@
             cb.addEventListener("change", () => {
                 app.state.schoolDays = Array.from(document.querySelectorAll("#wbSchoolDaysChips input:checked")).map((i) => Number(i.value));
                 saveState();
+                saveBudgetToServer();
                 renderWeeklyBudgetPage();
             });
         });
@@ -1090,6 +1112,7 @@
             if (set.has(dow)) set.delete(dow); else set.add(dow);
             app.state.schoolDays = Array.from(set);
             saveState();
+            saveBudgetToServer();
             renderWeeklyBudgetPage();
         });
         document.getElementById("wbPrevWeekBtn")?.addEventListener("click", () => { app.weekOffset -= 1; renderWeeklyBudgetPage(); });
@@ -1206,6 +1229,16 @@
                 const tx = app.state.transactions.find((t) => t.id === id);
                 if (!tx) return;
                 openConfirmModal("Delete Transaction", `Remove "${tx.description}" (${formatMoney(tx.amount, false, false)}) from your ledger?`, () => {
+                    const token = document.querySelector('#addTransactionForm input[name="__RequestVerificationToken"]')?.value || "";
+                    const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "");
+                    if (isGuid && token) {
+                        fetch("/Home/DeleteTransaction/" + id, {
+                            method: "POST",
+                            credentials: "same-origin",
+                            headers: { "RequestVerificationToken": token }
+                        }).then(() => window.location.reload());
+                        return;
+                    }
                     app.state.transactions = app.state.transactions.filter((t) => t.id !== id);
                     saveState();
                     evaluateNotifications();
@@ -1561,4 +1594,57 @@
                     if (mode === "withdraw") g.currentAmount -= amt;
                     else g.currentAmount += amt;
                     g.history = g.history || [];
-                    g.history.unshift({ date: toIsoDate(new Date()), type: mode
+                    g.history.unshift({ date: toIsoDate(new Date()), type: mode, amount: amt, note: note });
+                    saveState();
+                    evaluateNotifications();
+                    renderBudgetsGoalsPage();
+                    showToast(mode === "withdraw" ? "Withdrawal recorded." : "Contribution recorded.", "success");
+                }
+            );
+        });
+    }
+
+    function applySignedInAccount() {
+        const serverData = readInitialServerState();
+        if (!serverData || !app.state || !serverData.student) return;
+        const fresh = createDefaultStateFromServer(serverData);
+        const student = serverData.student;
+        app.state.student = {
+            ...fresh.student,
+            school: student.school || "",
+            course: student.course || "",
+            yearLevel: student.yearLevel || "",
+            preferredName: student.firstName || fresh.student.preferredName,
+            fullName: student.fullName || fresh.student.fullName,
+            email: student.email || fresh.student.email
+        };
+        app.state.weeklyAllowance = fresh.weeklyAllowance;
+        app.state.monthlyLimit = fresh.monthlyLimit;
+        app.state.schoolDays = fresh.schoolDays;
+        app.state.transactions = fresh.transactions;
+    }
+
+    function renderCurrentPage() {
+        const page = document.body?.getAttribute("data-page") || "";
+        if (page === "Home") renderHomePage();
+        else if (page === "WeeklyBudget") renderWeeklyBudgetPage();
+        else if (page === "Transactions") renderTransactionsPage();
+        else if (page === "BudgetsGoals") renderBudgetsGoalsPage();
+        renderPageCharts();
+    }
+
+    function boot() {
+        loadState();
+        applySignedInAccount();
+        applyTheme(app.state?.themePreference || app.state?.preferences?.theme || "light");
+        syncProfileChrome();
+        initPasswordToggles();
+        initWeeklyBudgetEvents();
+        initTransactionsEvents();
+        initBudgetsGoalsEvents();
+        renderCurrentPage();
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
+})();

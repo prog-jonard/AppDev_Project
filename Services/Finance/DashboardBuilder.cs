@@ -24,7 +24,7 @@ public static class DashboardBuilder
         Notes = t.Notes
     };
 
-    public static DashboardViewModel Build(User user, IReadOnlyList<Transaction> transactions)
+    public static DashboardViewModel Build(User user, IReadOnlyList<Transaction> transactions, IReadOnlyList<BudgetNotification>? notifications = null)
     {
         var today = DateTime.Today;
         var monthStart = new DateTime(today.Year, today.Month, 1);
@@ -32,7 +32,11 @@ public static class DashboardBuilder
         var weekEnd = weekStart.AddDays(6);
         var schoolDays = user.SchoolDays.ToList();
 
-        var items = transactions.Select(ToViewModel).OrderByDescending(t => t.Date).ToList();
+        var items = transactions
+            .OrderByDescending(t => t.Date)
+            .ThenByDescending(t => t.CreatedAtUtc)
+            .Select(ToViewModel)
+            .ToList();
 
         var remainingSchoolDays = Enumerable.Range(0, 7)
             .Select(offset => weekStart.AddDays(offset))
@@ -50,9 +54,21 @@ public static class DashboardBuilder
             .Where(t => t.Type == "expense" && t.Date.Date == today)
             .Sum(t => t.Amount);
 
+        var reserved = GuaranteedSavingsCalculator.Reserve(user.WeeklyAllowance, user.GuaranteedSavingsPercent);
         var guidance = FinanceGuidanceCalculator.CalculateDailyGuidance(
-            user.WeeklyAllowance, weeklyExpenses, spentToday, 0m, remainingSchoolDays,
+            user.WeeklyAllowance, weeklyExpenses, spentToday, reserved, remainingSchoolDays,
             schoolDays.Contains((int)today.DayOfWeek), user.AccountType, user.IncomeFrequency);
+
+        var advice = FinanceGuidanceCalculator.GenerateRuleBasedAdvice(
+            user.FirstName, user.AccountType, user.IncomeFrequency, monthlyExpenses, user.MonthlyBudgetLimit,
+            user.WeeklyAllowance - weeklyExpenses, remainingSchoolDays, items);
+
+        var summaries = new List<PeriodSpendingSummaryViewModel>
+        {
+            SpendingSummaryCalculator.Summarize(transactions, weekStart, weekEnd, "Weekly"),
+            SpendingSummaryCalculator.Summarize(transactions, monthStart, today, "Monthly"),
+            SpendingSummaryCalculator.Summarize(transactions, new DateTime(today.Year, 1, 1), today, "Annual")
+        };
 
         var (budgetTone, budgetStatus) = FinanceGuidanceCalculator.EvaluateBudgetStatus(monthlyExpenses, user.MonthlyBudgetLimit);
 
@@ -113,7 +129,10 @@ public static class DashboardBuilder
                 IncomeSource = user.IncomeSource,
                 IncomeFrequency = user.IncomeFrequency,
                 ProgramAndYear = string.IsNullOrEmpty(programAndYear) ? user.AccountType : programAndYear,
-                AvatarInitials = user.FirstName.Length > 0 ? user.FirstName[..1].ToUpperInvariant() : "?"
+                AvatarInitials = user.FirstName.Length > 0 ? user.FirstName[..1].ToUpperInvariant() : "?",
+                DailyReminderEnabled = user.DailyReminderEnabled,
+                SmsAlertsEnabled = user.SmsAlertsEnabled,
+                PushAlertsEnabled = user.PushAlertsEnabled
             },
             Currency = new CurrencySettingsViewModel
             {
@@ -147,6 +166,27 @@ public static class DashboardBuilder
             DailySpendingTrajectory = trajectory,
             RecentTransactions = items.Take(5).ToList(),
             AllTransactions = items,
+            SpendingSummaries = summaries,
+            GuaranteedSavings = new GuaranteedSavingsViewModel
+            {
+                Percent = user.GuaranteedSavingsPercent,
+                ReservedAmount = reserved,
+                SpendableAllowance = Math.Max(0m, user.WeeklyAllowance - reserved)
+            },
+            DailyAdvice = advice,
+            Notifications = (notifications ?? Array.Empty<BudgetNotification>())
+                .OrderByDescending(n => n.CreatedAtUtc)
+                .Take(12)
+                .Select(n => new NotificationItemViewModel
+                {
+                    Id = n.Id,
+                    Channel = n.Channel,
+                    Category = n.Category,
+                    Title = n.Title,
+                    Message = n.Message,
+                    IsRead = n.IsRead
+                })
+                .ToList(),
             NewTransaction = new AddTransactionInputModel { Date = today }
         };
     }

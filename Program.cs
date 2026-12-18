@@ -1,5 +1,6 @@
 using BaonWise.Data;
 using BaonWise.Services.Auth;
+using BaonWise.Services.Email;
 using BaonWise.Services.Finance;
 using BaonWise.Services.Security;
 using Microsoft.EntityFrameworkCore;
@@ -8,12 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-// ---- Database (Entity Framework Core) ----
-// SQLite = zero setup, one file. To use SQL Server instead: swap UseSqlite for UseSqlServer
-// and change the connection string in appsettings.json.
+// SQL Server LocalDB. In SSMS connect to (localdb)\MSSQLLocalDB and open database BaonWise.
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")
-                      ?? "Data Source=baonwise.db"));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")
+                          ?? "Server=(localdb)\\MSSQLLocalDB;Database=BaonWise;Trusted_Connection=True;MultipleActiveResultSets=true"));
 
 // ---- Authentication (cookie based) ----
 builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
@@ -33,6 +32,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 
 // ---- Dependency injection: program against interfaces ----
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddSingleton<IEmailSender, GmailEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IFinanceService, EfFinanceService>();

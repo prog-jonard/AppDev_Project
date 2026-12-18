@@ -34,6 +34,11 @@ public class DashboardViewModel
     public List<TransactionItemViewModel> RecentTransactions { get; set; } = new();
     public List<TransactionItemViewModel> AllTransactions { get; set; } = new();
 
+    public List<PeriodSpendingSummaryViewModel> SpendingSummaries { get; set; } = new();
+    public GuaranteedSavingsViewModel GuaranteedSavings { get; set; } = new();
+    public DailyAdviceViewModel DailyAdvice { get; set; } = new();
+    public List<NotificationItemViewModel> Notifications { get; set; } = new();
+
     // Modal form binding
     public AddTransactionInputModel NewTransaction { get; set; } = new();
 }
@@ -53,6 +58,9 @@ public class StudentProfileViewModel
     public string IncomeFrequency { get; set; } = "weekly";
     public string ProgramAndYear { get; set; } = "Student";
     public string AvatarInitials { get; set; } = "J";
+    public bool DailyReminderEnabled { get; set; } = true;
+    public bool SmsAlertsEnabled { get; set; }
+    public bool PushAlertsEnabled { get; set; } = true;
 }
 
 public class CurrencySettingsViewModel
@@ -149,6 +157,65 @@ public class AddTransactionInputModel
 
     [StringLength(200)]
     public string? Notes { get; set; }
+}
+
+public class PeriodSpendingSummaryViewModel
+{
+    public string PeriodLabel { get; set; } = string.Empty;
+    public string RangeLabel { get; set; } = string.Empty;
+    public decimal Income { get; set; }
+    public decimal Expenses { get; set; }
+    public decimal Net => Income - Expenses;
+    public int ExpenseCount { get; set; }
+}
+
+public class GuaranteedSavingsViewModel
+{
+    public decimal Percent { get; set; } = 10m;
+    public decimal ReservedAmount { get; set; }
+    public decimal SpendableAllowance { get; set; }
+}
+
+public class NotificationItemViewModel
+{
+    public Guid Id { get; set; }
+    public string Channel { get; set; } = "InApp";
+    public string ChannelLabel => Channel switch
+    {
+        "Sms" => "SMS",
+        "Push" => "Push",
+        _ => "In-app"
+    };
+    public string Category { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public bool IsRead { get; set; }
+}
+
+public class SaveWeeklyBudgetInput
+{
+    [Range(0, 10000000)]
+    public decimal WeeklyAllowance { get; set; }
+
+    [Range(0, 10000000)]
+    public decimal MonthlyBudgetLimit { get; set; }
+
+    public List<int> SchoolDays { get; set; } = new();
+}
+
+public class SaveGuaranteedSavingsInput
+{
+    [Range(0, 80)]
+    public decimal Percent { get; set; }
+}
+
+public class SaveAlertSettingsInput
+{
+    [StringLength(30)]
+    public string? MobileNumber { get; set; }
+    public bool DailyReminderEnabled { get; set; } = true;
+    public bool SmsAlertsEnabled { get; set; }
+    public bool PushAlertsEnabled { get; set; } = true;
 }
 
 public class ModulePreviewViewModel

@@ -192,21 +192,58 @@
     // =========================================================================
     // 3. PROFILE CUSTOMIZATION IN SETTINGS + LIVE SIDEBAR/TOPBAR SYNC
     // =========================================================================
+    function readSignedInProfile() {
+        var el = document.getElementById("baonwiseInitialState");
+        if (!el) return null;
+        try {
+            var student = (JSON.parse(el.textContent) || {}).student;
+            if (!student || !student.email) return null;
+            return {
+                fullName: student.fullName || "",
+                preferredName: student.firstName || "",
+                email: student.email || "",
+                mobileNumber: student.mobileNumber || "",
+                accountType: student.accountType || "Student",
+                school: student.school || "",
+                course: student.course || "",
+                yearLevel: student.yearLevel || "",
+                occupation: student.occupation || "",
+                incomeSource: student.incomeSource || "",
+                avatarDataUrl: ""
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
     function getProfileState() {
+        var signedIn = readSignedInProfile();
         var saved = readJson(STORAGE_KEYS.profile, null);
+        if (signedIn) {
+            var profile = Object.assign({}, signedIn);
+            if (saved && saved.email && saved.email.toLowerCase() === signedIn.email.toLowerCase() && saved.avatarDataUrl) {
+                profile.avatarDataUrl = saved.avatarDataUrl;
+            }
+            writeJson(STORAGE_KEYS.profile, profile);
+            return profile;
+        }
         return Object.assign({}, DEFAULT_PROFILE, saved || {});
     }
 
     function saveProfileState(nextProfile) {
-        var merged = Object.assign({}, DEFAULT_PROFILE, nextProfile || {});
+        var base = readSignedInProfile() || DEFAULT_PROFILE;
+        var merged = Object.assign({}, base, nextProfile || {});
         writeJson(STORAGE_KEYS.profile, merged);
         renderProfileEverywhere(merged);
         return merged;
     }
 
     function renderProfileEverywhere(profile) {
-        var p = Object.assign({}, DEFAULT_PROFILE, profile || getProfileState());
-        var displayName = (p.preferredName || p.fullName || "Jenelle").trim() || "Jenelle";
+        var signedIn = readSignedInProfile();
+        var p = signedIn
+            ? Object.assign({}, signedIn, { avatarDataUrl: (profile && profile.avatarDataUrl) || "" })
+            : Object.assign({}, DEFAULT_PROFILE, profile || getProfileState());
+        var displayName = (p.preferredName || p.fullName || "Student").trim() || "Student";
         var subtitle = p.accountType === "Student"
             ? [p.course, p.school].filter(Boolean).join(" • ") || "Student"
             : [p.accountType, p.occupation || p.incomeSource].filter(Boolean).join(" • ") || p.accountType;
@@ -227,7 +264,7 @@
 
         document.querySelectorAll(".js-student-avatar").forEach(function (avatarEl) {
             if (p.avatarDataUrl) {
-                avatarEl.innerHTML = '<img src="' + p.avatarDataUrl + '" alt="' + displayName.replace(/"/g, """) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" />';
+                avatarEl.innerHTML = '<img src="' + p.avatarDataUrl + '" alt="' + displayName.replace(/"/g, "&quot;") + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" />';
                 avatarEl.classList.add("has-photo");
             } else {
                 avatarEl.textContent = initials;
@@ -254,10 +291,9 @@
         };
 
         Object.keys(fieldMap).forEach(function (id) {
-            var input = document.getElementById(id);
-            if (input && document.activeElement !== input) {
-                input.value = fieldMap[id] || "";
-            }
+            document.querySelectorAll("[id='" + id + "']").forEach(function (input) {
+                if (document.activeElement !== input) input.value = fieldMap[id] || "";
+            });
         });
     }
 
@@ -601,7 +637,7 @@
             .replace(/&/g, "&")
             .replace(/</g, "<")
             .replace(/>/g, ">")
-            .replace(/"/g, """)
+            .replace(/"/g, "&quot;")
             .replace(/'/g, "'");
     }
 
@@ -636,6 +672,16 @@
             if (delBtn) {
                 e.preventDefault();
                 var targetId = delBtn.getAttribute("data-tx-id");
+                var guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                var tokenEl = document.querySelector('#addTransactionForm input[name="__RequestVerificationToken"]');
+                if (targetId && guidRe.test(targetId) && tokenEl) {
+                    fetch("/Home/DeleteTransaction/" + targetId, {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "RequestVerificationToken": tokenEl.value }
+                    }).then(function () { window.location.reload(); });
+                    return;
+                }
                 var updated = getTransactionsState().filter(function (t) {
                     return String(t.id) !== String(targetId);
                 });
@@ -695,40 +741,37 @@
             }
             if (hasError) return;
 
-            var list = getTransactionsState();
             var existingId = editIdInput ? editIdInput.value : "";
-
-            if (existingId) {
-                list = list.map(function (item) {
-                    if (String(item.id) === String(existingId)) {
-                        return Object.assign({}, item, {
-                            type: type,
-                            description: description,
-                            amount: amount,
-                            category: category,
-                            date: date,
-                            notes: notes
-                        });
-                    }
-                    return item;
-                });
-                if (editIdInput) editIdInput.value = "";
-            } else {
-                list.unshift({
-                    id: Date.now(),
+            var guidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            var isEdit = existingId && guidRe.test(existingId);
+            var tokenEl = form.querySelector('input[name="__RequestVerificationToken"]');
+            var url = isEdit ? "/Home/UpdateTransaction/" + existingId : "/Home/AddTransaction";
+            fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+                },
+                body: JSON.stringify({
                     type: type,
                     description: description,
                     amount: amount,
                     category: category,
                     date: date,
                     notes: notes
+                })
+            }).then(function (res) {
+                return res.json().catch(function () { return {}; }).then(function (data) {
+                    if (!res.ok || !data.success) {
+                        if (descErr) descErr.textContent = data.message || "Could not save this transaction.";
+                        return;
+                    }
+                    window.location.reload();
                 });
-            }
-
-            saveTransactionsState(list);
-            renderTransactionsIntoViews(list);
-            closeAddTxModal();
-            showToastMessage("Transaction saved under " + category + "!", "success");
+            }).catch(function () {
+                if (descErr) descErr.textContent = "Could not reach the server.";
+            });
         }, true);
     }
 

@@ -383,24 +383,35 @@
             }
 
             var prof = readSavedProfile();
-            if (prof.fullName && document.getElementById("setFullName")) {
-                document.getElementById("setFullName").value = prof.fullName;
+            try {
+                var stateEl = document.getElementById("baonwiseInitialState");
+                var student = stateEl ? (JSON.parse(stateEl.textContent).student || null) : null;
+                if (student && student.email) {
+                    prof = {
+                        fullName: student.fullName || "",
+                        preferredName: student.firstName || "",
+                        email: student.email || "",
+                        accountType: student.accountType || "Student",
+                        school: student.school || "",
+                        course: student.course || "",
+                        yearLevel: student.yearLevel || "",
+                        mobileNumber: student.mobileNumber || ""
+                    };
+                }
+            } catch (e) { /* keep saved profile */ }
+            function setField(id, value) {
+                document.querySelectorAll("[id='" + id + "']").forEach(function (input) {
+                    input.value = value || "";
+                });
             }
-            if (prof.lastName && document.getElementById("setLastName")) {
-                document.getElementById("setLastName").value = prof.lastName;
-            }
-            if (prof.preferredName && document.getElementById("setPreferredName")) {
-                document.getElementById("setPreferredName").value = prof.preferredName;
-            }
-            if (prof.accountType && document.getElementById("setAccountType")) {
-                document.getElementById("setAccountType").value = prof.accountType;
-            }
-            if (prof.school && document.getElementById("setSchool")) {
-                document.getElementById("setSchool").value = prof.school;
-            }
-            if (prof.course && document.getElementById("setCourse")) {
-                document.getElementById("setCourse").value = prof.course;
-            }
+            setField("setFullName", prof.fullName);
+            setField("setPreferredName", prof.preferredName);
+            setField("setEmail", prof.email);
+            setField("setMobileNumber", prof.mobileNumber);
+            setField("setAccountType", prof.accountType);
+            setField("setSchool", prof.school);
+            setField("setCourse", prof.course);
+            setField("setYearLevel", prof.yearLevel);
 
             adaptSettingsFieldsToAccountType();
         }
@@ -423,7 +434,7 @@
 
         var existing = readSavedProfile();
         var updated = Object.assign({}, existing, {
-            preferredName: finalName || existing.preferredName || "Jenelle",
+            preferredName: finalName || existing.preferredName || "",
             fullName: fullName || existing.fullName || "",
             lastName: lastName || existing.lastName || "",
             accountType: accType,
@@ -434,6 +445,40 @@
 
         writeSavedProfile(updated);
         applySavedProfileToHeader(updated);
+    }
+
+    function persistSettingsProfile() {
+        var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+        if (!tokenEl) return;
+        function field(id) {
+            var el = document.getElementById(id);
+            return el ? el.value : "";
+        }
+        var days = Array.prototype.slice
+            .call(document.querySelectorAll("#setSchoolDaysChips input[type=checkbox]:checked"))
+            .map(function (c) { return parseInt(c.value, 10); })
+            .filter(function (n) { return !Number.isNaN(n); });
+        fetch("/Auth/UpdateProfile", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "RequestVerificationToken": tokenEl.value },
+            body: JSON.stringify({
+                preferredName: field("setPreferredName"),
+                accountType: field("setAccountType") || "Student",
+                school: field("setSchool"),
+                course: field("setCourse"),
+                yearLevel: field("setYearLevel"),
+                occupation: field("setOccupation"),
+                incomeSource: field("setIncomeSource"),
+                incomeFrequency: field("setIncomeFrequency") || "weekly",
+                currencyCode: field("globalCurrencySelect") || "PHP",
+                weeklyAllowance: parseFloat(field("setWeeklyAllowance")) || 0,
+                monthlyBudgetLimit: parseFloat(field("setMonthlyLimit")) || 0,
+                schoolDays: days.length ? days : [1, 2, 3, 4, 5]
+            })
+        }).then(function (res) {
+            if (res.ok) window.location.reload();
+        }).catch(function () { /* profile stays on screen */ });
     }
 
     function bindProfilePhotoUpload() {
@@ -492,10 +537,28 @@
         };
     }
 
+    function readServerTransactions() {
+        var el = document.getElementById("baonwiseInitialState");
+        if (!el) return null;
+        try {
+            var data = JSON.parse(el.textContent);
+            if (!Array.isArray(data.allTransactions)) return null;
+            return data.allTransactions.map(normalizeTx);
+        } catch (e) {
+            return null;
+        }
+    }
+
     function readTxList() {
+        var serverList = readServerTransactions();
+        if (serverList) {
+            try { localStorage.setItem(TX_KEY, JSON.stringify(serverList)); } catch (e) { /* ignore */ }
+            return serverList;
+        }
         try {
             var raw = localStorage.getItem(TX_KEY);
             if (raw === null) {
+                if (document.getElementById("baonwiseInitialState")) return [];
                 var seeded = getDefaultTransactions();
                 localStorage.setItem(TX_KEY, JSON.stringify(seeded));
                 return seeded;
@@ -806,7 +869,12 @@
     function applySavedProfileToHeader(overrideObj) {
         try {
             var p = overrideObj || readSavedProfile();
-            var name = (p.preferredName || p.fullName || p.lastName || "").trim();
+            var serverName = "";
+            try {
+                var stateEl = document.getElementById("baonwiseInitialState");
+                if (stateEl) serverName = ((JSON.parse(stateEl.textContent).student || {}).firstName || "").trim();
+            } catch (e) { /* keep local name */ }
+            var name = (serverName || p.preferredName || p.fullName || p.lastName || "").trim();
             var roleText = (p.accountType || "").trim();
 
             if (name) {
@@ -987,6 +1055,7 @@
         if (settingsForm) {
             e.preventDefault();
             saveSettingsProfileNow();
+            persistSettingsProfile();
             return;
         }
         var form = e.target.closest("#addTransactionForm, #txForm, #addTxForm");

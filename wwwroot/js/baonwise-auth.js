@@ -40,6 +40,13 @@
         if (btn) btn.disabled = busy;
     }
 
+    // A new account must not inherit another person's budget saved in this browser.
+    function clearAccountCache() {
+        ["baonwise_state_v2", "baonwise_student_profile_v1", "baonwise_transactions_v1", "baonwise_categories_v1"].forEach(function (key) {
+            try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+        });
+    }
+
     // ---------- Login ----------
     var loginForm = $("bwLoginForm");
     if (loginForm) {
@@ -52,7 +59,11 @@
                 password: $("loginPassword").value,
                 rememberMe: $("loginRememberMe") ? $("loginRememberMe").checked : false
             }).then(function (data) {
-                if (data.ok && data.success) { window.location.href = data.redirectUrl || "/"; return; }
+                if (data.ok && data.success) {
+                    clearAccountCache();
+                    window.location.href = data.redirectUrl || "/";
+                    return;
+                }
                 showErrors(loginMap, data, "loginPasswordError");
                 setBusy(loginForm, false);
             }).catch(function () {
@@ -81,6 +92,8 @@
                 confirmPassword: $("regConfirmPassword").value
             }).then(function (data) {
                 if (data.ok && data.success) {
+                    clearAccountCache();
+                    if (data.csrfToken) token = data.csrfToken;
                     regForm.hidden = true;
                     if (onboardForm) {
                         onboardForm.hidden = false;
@@ -96,6 +109,31 @@
             }).catch(function () {
                 showErrors(regMap, { message: "Could not reach the server." }, "regConfirmPasswordError");
                 setBusy(regForm, false);
+            });
+        });
+    }
+
+    // ---------- Reset password (from the email link) ----------
+    var resetForm = $("bwResetForm");
+    if (resetForm) {
+        resetForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            setBusy(resetForm, true);
+            postJson("/Auth/ResetPassword", {
+                email: $("resetEmail").value,
+                token: $("resetToken").value,
+                password: $("resetPassword").value,
+                confirmPassword: $("resetConfirmPassword").value
+            }).then(function (data) {
+                if (data.ok && data.success) {
+                    window.location.href = data.redirectUrl || "/Home/Login";
+                    return;
+                }
+                showErrors({ password: "resetPasswordError", confirmPassword: "resetConfirmPasswordError", form: "resetConfirmPasswordError" }, data, "resetConfirmPasswordError");
+                setBusy(resetForm, false);
+            }).catch(function () {
+                showErrors({}, { message: "Could not reach the server." }, "resetConfirmPasswordError");
+                setBusy(resetForm, false);
             });
         });
     }
@@ -137,7 +175,11 @@
                 monthlyBudgetLimit: parseFloat(val("onboardMonthlyLimit")) || 0,
                 schoolDays: days
             }).then(function (data) {
-                if (data.ok && data.success) { window.location.href = data.redirectUrl || "/"; return; }
+                if (data.ok && data.success) {
+                    clearAccountCache();
+                    window.location.href = data.redirectUrl || "/";
+                    return;
+                }
                 showErrors(onboardMap, data, "onboardMonthlyError");
                 setBusy(onboardForm, false);
             }).catch(function () {
